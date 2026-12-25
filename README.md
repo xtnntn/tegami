@@ -6,7 +6,9 @@
 
 **写作样例[《冬日通信》](docs/06-letters.md)。** 四封信，从平安夜的书店写到一个月后的港口。
 
-**Mac 个人版**　打开 `~/Applications/Tegami.app`，确认本机模型配置，点「登记地址」。首信需要等待几个现实小时。写到一半可随时收起，⌘M 收起到菜单栏，点击菜单栏信封可重新打开，⌘W 关窗保留后台，⌘Q 完全退出。
+**Mac 个人版**　[下载最新版本](https://github.com/xtnntn/tegami/releases/latest) · [查看安装窗口](docs/design/mailbox/installer.png)　适用于 Apple Silicon，最低系统版本为 macOS 13。当前使用本地临时签名，尚未经过 Apple 公证。
+
+打开 Tegami，确认本机模型配置，点「登记地址」。首信需要等待几个现实小时。写到一半可随时收起，⌘M 收起到菜单栏，点击菜单栏信封可重新打开，⌘W 关窗保留后台，⌘Q 完全退出。
 
 [使用、换密钥与备份](docs/mac-mvp.md) · [开发测试记录](experiments/mac-mvp.md) · [历史交接](docs/handoff-090.md)
 

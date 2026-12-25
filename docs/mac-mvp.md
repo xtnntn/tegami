@@ -1,8 +1,14 @@
 # Tegami 的 Mac 个人信箱
 
+## 安装与更新
+
+从 [GitHub Releases](https://github.com/xtnntn/tegami/releases/latest) 下载以 `.dmg` 结尾的安装包。适用于 Apple Silicon，最低系统版本为 macOS 13。应用使用本地临时签名，尚未经过 Apple 公证，系统可能阻止首次打开。
+
+第一次安装时，打开[安装明信片](design/mailbox/installer.png)，将左侧的 Tegami 拖到右侧的「应用程序」文件夹，再推出磁盘映像。更新时先按 ⌘Q 退出，替换原位置的应用。如果原来通过安装脚本装在 `~/Applications`，请将新版拖回该文件夹，避免保留两份。信箱和配置独立保存在个人资料库中。
+
 ## 第一次打开
 
-在 Finder 的个人「应用程序」文件夹打开 Tegami。它使用 Mac 自带的 WebKit 和 SQLite，无需开终端、浏览器、Docker 或本地服务器。推理需要联网和有效的模型账户。
+在 Finder 中打开已安装的 Tegami。它使用 Mac 自带的 WebKit 和 SQLite，无需开终端、浏览器、Docker 或本地服务器。推理需要联网和有效的模型账户。
 
 1. 按 ⌘, 打开本机配置。把自己的 DeepSeek 官方密钥填在 `DEEPSEEK_API_KEY=` 后，保存为原来的纯文本文件。请在服务商处撤销出现在聊天里的测试密钥。更换密钥不会更换笔友。配置就绪表示本机读到了设置，实际是否有额度以调用结果为准。
 2. 点击「登记地址」才创建正式世界并开始产生模型用量。第一次使用只需登记一次。笔友生活在日本的小镇，按日本时间生活，用中文与你通信。首信随机等待 2 到 5 个现实小时，正常等待时没有倒计时。画面上的信封插图在登记前后只是装饰，出现「拆信」后才能打开。
@@ -38,9 +44,10 @@ scripts/test.sh        # 独立 SQLite 和脚本模型，不联网
 scripts/smoke.sh       # 真正的 Mac 测试窗口，会自动关闭，不读取个人信箱
 scripts/build.sh       # 生成 dist/release/Tegami.app
 scripts/install.sh     # 构建并安装到个人 Applications
+scripts/dmg.sh         # 构建并校验安装包和 SHA-256 校验文件，需要 uvx
 ```
 
-当前产物是本机 Apple Silicon 构建，使用本地临时签名，未做面向其他 Mac 的公证。不要直接启动裸的 Swift 可执行文件，界面和字体位于应用资源中。
+打包步骤与原画见[安装明信片](../scripts/dmg/README.md)。不要直接启动裸的 Swift 可执行文件，界面和字体位于应用资源中。
 
 ### 关键实现
 

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:">
+<title>Tegami · 安装信笺</title>
+<!-- Use the same brush strokes as the mailbox. Finder supplies the actual draggable items. -->
+<canvas id="film"></canvas><button id="turn" hidden></button>
+<img id="coast" hidden alt="">
+<script src="ink.js"></script>
+<script>
+async function postcard(scale,version,art){
+ const font=new FontFace('Yozai','url("Yozai-Regular.woff2")');
+ document.fonts.add(await font.load());
+ $('coast').src='data:image/png;base64,'+art;
+ await $('coast').decode();
+ canvas.width=720*scale;canvas.height=480*scale;
+ const p=ctx;
+ p.scale(scale,scale);
+ p.imageSmoothingQuality='high';
+ p.drawImage($('coast'),0,0,720,480);
+ p.lineCap=p.lineJoin='round';
+ const ink='#233f43',red='#ae442e';
+ const trace=(path,color,width=1.25,fill=null)=>{
+  const line=new Path2D(path);
+  if(fill){p.fillStyle=fill;p.fill(line)}
+  p.strokeStyle=color;p.lineWidth=width;p.stroke(line)
+ };
+ p.save();
+ p.translate(47,47);p.rotate(-.045);p.scale(.455,.455);
+ write(3420,p,1.6);
+ p.restore();
+ p.textAlign='center';
+ p.save();
+ p.translate(191,62);p.rotate(.055);
+ trace('M-8-14Q-2-15 8-14L8 14L-8 14Z',red,1,red);
+ p.fillStyle='#fff6e5';p.font='12px Yozai';
+ p.fillText('手',0,-2);p.fillText('紙',0,11);
+ p.restore();
+
+ // Postal cancellation with the bundle version, kept outside the icon hit areas.
+ p.save();
+ p.translate(629,72);p.rotate(-.22);p.globalAlpha=.88;
+ trace('M-37 0a37 36.8 0 1 0 74 0a37 36.8 0 1 0-74 0',red,1.45);
+ trace('M-33.5 0a33.5 33.3 0 1 0 67 0a33.5 33.3 0 1 0-67 0M-32-10H32M-32 10H32',red,1.08);
+ trace('M-8-25H8M-8-20H8M0-20V-14',red,1.8);
+ trace('M-21 20l10-6 11 6 9-5 11 7M-12 23q7-1 12 0t13 0M-7 26h14',red);
+ p.font='14px Yozai';p.fillStyle=red;p.fillText('v'+version,0,5,53);
+ p.rotate(.12);
+ for(const y of [-7,0,7]){
+  p.save();p.translate(-110,y);
+  trace('M0 2Q10-5 24 0T48 0T73 0',red,1.4);
+  p.restore()
+ }
+ p.restore();
+
+ // A letter following the drag direction.
+ p.setLineDash([3,5.5]);
+ trace('M248 194C282 191 300 175 328 174M390 174C417 178 433 195 467 189','#56706a',1.55);
+ p.setLineDash([]);
+ trace('M456 183L469 189 459 198',ink,1.7);
+ p.save();
+ p.translate(360,173);p.rotate(-.145);
+ trace('M-19-12Q-5-12.5 19-12L19 12Q2 12.4-19 12Z',ink,1.45,'#fff9ed');
+ trace('M-19-12Q-12-6 0 3Q13-6 19-12M-19 12L-5-1M19 12L5-1',ink,1.23);
+ trace('M3 2A3 3 0 1 0-3 2A3 3 0 1 0 3 2',red,1,red);
+ p.restore();
+
+ p.font='20px Yozai';p.fillStyle=ink;
+ p.letterSpacing='1px';
+ p.fillText('将 Tegami 拖到右侧文件夹',360,306);
+ return canvas.toDataURL('image/png').split(',')[1]
+}
+</script>
+</html>
