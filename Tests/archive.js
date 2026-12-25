@@ -1,0 +1,12 @@
+finish();
+$('historyLink').click();
+if(!list.textContent.includes('草稿')||!list.textContent.includes('已寄出'))throw Error('archive');
+$('filters').children[2].click();
+if(list.querySelectorAll('button').length!==2)throw Error('filter');
+list.querySelector('button').click();
+if(!sample.readOnly||!$('reply').hidden)throw Error('outbox');
+$('older').click();
+if(sample.value!=='上一封寄件。')throw Error('older');
+$('return').click();
+$('filters').children[0].click();
+return 'filtered archive, older, return';

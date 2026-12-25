@@ -1,0 +1,213 @@
+import Foundation
+import SQLite3
+
+typealias Tick = Double
+
+enum Problem: Error, Equatable {
+  case storage, invalid, missingKey, network, budget, malformed
+  case http(Int)
+  case exhausted
+  var hint: String {
+    switch self {
+    case .storage: return "本机存储异常，请检查磁盘空间与文件权限。"
+    case .invalid: return "信件状态已改变，请重新打开信箱。"
+    case .missingKey: return "请先在本机配置文件中填写新的 API 密钥。"
+    case .budget: return "已达本日调用上限，明天自动继续。"
+    case .network: return "暂时无法连接模型服务，稍后自动重试。"
+    case .malformed: return "模型返回格式异常，请检查接口设置。"
+    case .http(let code): return "模型服务返回 \(code)，请检查密钥、余额和型号。"
+    case .exhausted: return "首信暂时无法投递，请检查模型设置。"
+    }
+  }
+}
+
+func json<T: Encodable>(_ item: T) throws -> String {
+  let encoder = JSONEncoder()
+  encoder.outputFormatting = [.sortedKeys]
+  return String(decoding: try encoder.encode(item), as: UTF8.self)
+}
+func decode<T: Decodable>(_ type: T.Type, _ text: String) throws -> T {
+  do { return try JSONDecoder().decode(type, from: Data(text.utf8)) } catch {
+    throw Problem.malformed
+  }
+}
+func stamp(_ time: Tick, zone: TimeZone) -> String {
+  let f = DateFormatter()
+  f.locale = Locale(identifier: "en_US_POSIX")
+  f.timeZone = zone
+  f.dateFormat = "yyyy-MM-dd HH:mm"
+  return f.string(from: Date(timeIntervalSince1970: time))
+}
+let town = TimeZone(identifier: "Asia/Tokyo")!
+func local(_ t: Tick) -> String { stamp(t, zone: town) }
+
+struct Draft: Codable {
+  var key: String
+  var values: [String]
+  var sealed: Bool
+  var current: Int = 0, start: Int = 0, end: Int = 0
+  var direction: String = "none"
+  var scroll: Double = 0
+  var text: String { values.filter { !$0.isEmpty }.joined(separator: "\n") }
+  var empty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}
+struct Mail: Codable {
+  var id: Int
+  var received: Bool
+  var stamp: String
+  var sent: Tick, due: Tick, opened: Tick?
+  var text: String
+  var reply: Int?
+  func status(_ now: Tick) -> String {
+    now >= due ? "已送达" : now < sent + 300 ? "已寄出" : "运输中"
+  }
+}
+
+// One connection on the main actor. Never keep a transaction open across an API call.
+final class Store {
+  private var handle: OpaquePointer?
+  init(_ url: URL) throws {
+    guard sqlite3_open(url.path, &handle) == SQLITE_OK else { throw Problem.storage }
+    sqlite3_busy_timeout(handle, 1500)
+    try run("PRAGMA journal_mode=WAL")
+    try run("PRAGMA synchronous=FULL")
+    try run("CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, value TEXT NOT NULL)")
+    try run(
+      "CREATE TABLE IF NOT EXISTS drafts (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated REAL)")
+    try run(
+      """
+      CREATE TABLE IF NOT EXISTS mail (
+        id INTEGER PRIMARY KEY, received INTEGER NOT NULL, stamp TEXT NOT NULL,
+        sent REAL NOT NULL, due REAL NOT NULL CHECK(due>=sent), opened REAL CHECK(opened>=due),
+        text TEXT NOT NULL, reply INTEGER REFERENCES mail(id))
+      """)
+    try run("CREATE INDEX IF NOT EXISTS transit ON mail(received,due)")
+    try run(
+      """
+      CREATE TABLE IF NOT EXISTS history (
+        id INTEGER PRIMARY KEY, time REAL NOT NULL, kind TEXT NOT NULL, content TEXT NOT NULL,
+        recalls INTEGER DEFAULT 0, lastRecall REAL, source INTEGER REFERENCES mail(id))
+      """)
+    try run("CREATE INDEX IF NOT EXISTS timeline ON history(time)")
+    try run(
+      """
+      CREATE TABLE IF NOT EXISTS calls (
+        id INTEGER PRIMARY KEY, time REAL, day TEXT, task TEXT, model TEXT, input INTEGER, output INTEGER, result TEXT)
+      """)
+    try run("CREATE INDEX IF NOT EXISTS daily ON calls(day)")
+  }
+  deinit { sqlite3_close(handle) }
+
+  @discardableResult func run(_ sql: String, _ params: [Any?] = []) throws -> [[String]] {
+    var s: OpaquePointer?
+    guard sqlite3_prepare_v2(handle, sql, -1, &s, nil) == SQLITE_OK else { throw Problem.storage }
+    defer { sqlite3_finalize(s) }
+    for (index, p) in params.enumerated() {
+      let i = Int32(index + 1)
+      let rc: Int32
+      switch p {
+      case nil: rc = sqlite3_bind_null(s, i)
+      case let x as Int: rc = sqlite3_bind_int64(s, i, Int64(x))
+      case let x as Double: rc = sqlite3_bind_double(s, i, x)
+      case let x as String:
+        rc = sqlite3_bind_text(
+          s, i, x, Int32(x.utf8.count), unsafeBitCast(-1, to: sqlite3_destructor_type.self))
+      default: throw Problem.storage
+      }
+      guard rc == SQLITE_OK else { throw Problem.storage }
+    }
+    var rows = [[String]]()
+    while true {
+      switch sqlite3_step(s) {
+      case SQLITE_DONE: return rows
+      case SQLITE_ROW:
+        rows.append(
+          (0..<sqlite3_column_count(s)).map { i in
+            guard let p = sqlite3_column_text(s, i) else { return "" }
+            return String(
+              decoding: UnsafeBufferPointer(start: p, count: Int(sqlite3_column_bytes(s, i))),
+              as: UTF8.self)
+          })
+      default: throw Problem.storage
+      }
+    }
+  }
+  var lastID: Int { Int(sqlite3_last_insert_rowid(handle)) }
+  func atomic(_ change: () throws -> Void) throws {
+    try run("BEGIN IMMEDIATE")
+    do {
+      try change()
+      try run("COMMIT")
+    } catch {
+      try? self.rollback()
+      throw error
+    }
+  }
+  private func rollback() throws { try run("ROLLBACK") }
+  func world() throws -> World? {
+    try run("SELECT value FROM state WHERE id=1").first.map { try decode(World.self, $0[0]) }
+  }
+  func save(_ w: World) throws {
+    try run("INSERT OR REPLACE INTO state VALUES (1,?)", [json(w)])
+  }
+  func letters(_ condition: String = "1", _ params: [Any?] = []) throws -> [Mail] {
+    try run(
+      "SELECT id,received,stamp,sent,due,opened,text,reply FROM mail WHERE " + condition, params
+    ).map { r in
+      guard let id = Int(r[0]), let sent = Double(r[3]), let due = Double(r[4]) else {
+        throw Problem.storage
+      }
+      return Mail(
+        id: id, received: r[1] == "1", stamp: r[2], sent: sent, due: due, opened: Double(r[5]),
+        text: r[6], reply: Int(r[7]))
+    }
+  }
+  func insert(_ text: String, received: Bool, at t: Tick, delay: Tick, reply: Int? = nil) throws {
+    let dir = received ? 1 : 0
+    let previous = try run("SELECT MAX(due) FROM mail WHERE received=?", [dir])[0][0]
+    let due = max(t + delay, Double(previous) ?? t)
+    try run(
+      "INSERT INTO mail(received,stamp,sent,due,text,reply) VALUES (?,?,?,?,?,?)",
+      [dir, stamp(t, zone: received ? town : .current), t, due, text, reply])
+  }
+  func hasRead() throws -> Bool {
+    try !run("SELECT 1 FROM mail WHERE received=1 AND opened IS NOT NULL LIMIT 1").isEmpty
+  }
+  func drafts() throws -> [Draft] {
+    try run("SELECT value FROM drafts ORDER BY updated DESC").map { try decode(Draft.self, $0[0]) }
+  }
+  func save(_ d: Draft, at t: Tick) throws {
+    guard d.values.count == 6, (0..<6).contains(d.current), try hasRead() else {
+      throw Problem.invalid
+    }
+    if d.key.hasPrefix("reply"), let id = Int(d.key.dropFirst(5)) {
+      guard
+        try !run("SELECT 1 FROM mail WHERE id=? AND received=1 AND opened IS NOT NULL", [id])
+          .isEmpty
+      else { throw Problem.invalid }
+    } else if !d.key.hasPrefix("new-") || UUID(uuidString: String(d.key.dropFirst(4))) == nil {
+      throw Problem.invalid
+    }
+    if d.empty {
+      try discard(d.key)
+      return
+    }
+    try run("INSERT OR REPLACE INTO drafts VALUES (?,?,?)", [d.key, json(d), t])
+  }
+  func discard(_ key: String) throws { try run("DELETE FROM drafts WHERE key=?", [key]) }
+  func post(_ key: String, at t: Tick, delay: Tick) throws {
+    try atomic {
+      guard let d = try drafts().first(where: { $0.key == key }), d.sealed, !d.empty else {
+        throw Problem.invalid
+      }
+      try insert(
+        d.text, received: false, at: t, delay: delay,
+        reply: key.hasPrefix("reply") ? Int(key.dropFirst(5)) : nil)
+      try discard(key)
+    }
+  }
+  func record(_ kind: String, _ content: String, at t: Tick, source: Int? = nil) throws {
+    try run(
+      "INSERT INTO history(time,kind,content,source) VALUES(?,?,?,?)", [t, kind, content, source])
+  }
+}

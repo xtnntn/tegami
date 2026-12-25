@@ -1,0 +1,143 @@
+import Foundation
+
+struct Command: Decodable {
+  var op: String
+  var id: Int?
+  var key: String?
+  var draft: Draft?
+}
+struct Visible: Encodable {
+  var id: Int, received: Bool, stamp: String, unread: Bool, status: String, text: String
+}
+struct Page: Encodable {
+  var address: String?, configured: Bool, issue: String, letters: [Visible], drafts: [Draft]
+  var used: Int, limit: Int, tokens: Int, missing: Int
+}
+
+@MainActor public final class Mailbox {
+  let db: Store
+  let engine: Engine
+  let gateway = Gateway()
+  let config: URL
+  let now: () -> Tick
+  public init(directory: URL, template: URL) throws {
+    let fs = FileManager.default
+    try fs.createDirectory(
+      at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    config = directory.appendingPathComponent(".env")
+    if !fs.fileExists(atPath: config.path) { try fs.copyItem(at: template, to: config) }
+    try fs.setAttributes([.posixPermissions: 0o600], ofItemAtPath: config.path)
+    db = try Store(directory.appendingPathComponent("post.sqlite"))
+    now = { Date().timeIntervalSince1970 }
+    engine = Engine(db, api: gateway, settings: Settings(""), now: now)
+    reload()
+  }
+  init(db: Store, engine: Engine) {
+    self.db = db
+    self.engine = engine
+    now = engine.now
+    config = URL(fileURLWithPath: "/dev/null")
+  }
+  public func reload() {
+    engine.settings = Settings((try? String(contentsOf: config, encoding: .utf8)) ?? "")
+  }
+  public func tick() async throws -> Bool {
+    let more = try await engine.step()
+    if engine.didWork { nextChange = 0 }
+    return more
+  }
+  public func stop() { gateway.stop() }
+  public func unread() throws -> Bool {
+    try !db.run(
+      "SELECT 1 FROM mail WHERE received=1 AND due<=? AND opened IS NULL LIMIT 1", [now()]
+    ).isEmpty
+  }
+  func page() throws -> Page {
+    let w = try db.world()
+    let t = now()
+    let visible = try db.letters(
+      "received=0 OR due<=? ORDER BY CASE WHEN received=1 THEN due ELSE sent END DESC,id DESC", [t])
+    let letters = visible.map { m in
+      let unopened = m.received && m.opened == nil
+      return Visible(
+        id: m.id, received: m.received, stamp: m.stamp, unread: unopened,
+        status: m.received ? "" : m.status(t), text: unopened ? "" : m.text)
+    }
+    let totals = try db.run(
+      "SELECT COUNT(*),SUM(input+output),COUNT(*)-COUNT(input+output) FROM calls WHERE day=?",
+      [String(local(t).prefix(10))])[0]
+    var issue = ""
+    if let w = w {
+      if w.firstSent {
+        issue = w.issue
+      } else if t >= w.deadline {
+        issue = w.issue.isEmpty ? "邮局暂时无法投递，请稍后再看。" : w.issue
+      }
+    }
+    return Page(
+      address: w?.address,
+      configured: !engine.settings.key.isEmpty && engine.settings.endpoint != nil, issue: issue,
+      letters: letters, drafts: try db.drafts(), used: Int(totals[0]) ?? 0,
+      limit: engine.settings.limit, tokens: Int(totals[1]) ?? 0, missing: Int(totals[2]) ?? 0)
+  }
+  // Do not deserialize years of letters every time the wall clock ticks.
+  private var nextChange: Tick = 0
+  private var lastSettings = ""
+  public var needsRefresh: Bool {
+    now() >= nextChange || lastSettings != settingsSignature
+  }
+  private var settingsSignature: String {
+    let settings = engine.settings
+    return String(settings.limit) + "-" + String(settings.key.isEmpty) + "-"
+      + String(settings.endpoint == nil)
+  }
+  public func snapshot() throws -> String {
+    let t = now()
+    let deadlines = try db.run(
+      """
+      SELECT MIN(t) FROM (
+        SELECT MIN(due) AS t FROM mail WHERE due>?
+        UNION ALL SELECT MIN(sent+300) FROM mail WHERE received=0 AND sent+300>?
+        UNION ALL SELECT json_extract(value,'$.deadline') FROM state
+      ) WHERE t>?
+      """, [t, t, t])
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = town
+    let tomorrow =
+      calendar.startOfDay(for: Date(timeIntervalSince1970: t)).timeIntervalSince1970 + 86400
+    let encoded = try json(page())
+    nextChange = min(tomorrow, Double(deadlines[0][0]) ?? tomorrow)
+    lastSettings = settingsSignature
+    return encoded
+  }
+  public func message(_ raw: String) throws -> String {
+    let c = try decode(Command.self, raw)
+    let t = now()
+    switch c.op {
+    case "start":
+      guard try db.world() == nil, !engine.settings.key.isEmpty, engine.settings.endpoint != nil
+      else { throw Problem.missingKey }
+      try db.save(.create(at: t))
+    case "save":
+      guard let draft = c.draft else { throw Problem.invalid }
+      try db.save(draft, at: t)
+      return "{}"
+    case "discard": try db.discard(c.key ?? "")
+    case "post": try db.post(c.key ?? "", at: t, delay: Double.random(in: 3600...10800))
+    case "read":
+      guard let id = c.id else { throw Problem.invalid }
+      try db.run(
+        "UPDATE mail SET opened=? WHERE received=1 AND id=? AND due<=? AND opened IS NULL",
+        [t, id, t])
+    case "retry":
+      if !engine.busy, var w = try db.world(), w.job?.attempt != 4 {
+        w.retry = 0
+        try db.save(w)
+      }
+    case "state": break
+    default: throw Problem.invalid
+    }
+    return try snapshot()
+  }
+  public static func describe(_ error: Error) -> String { (error as? Problem ?? .storage).hint }
+}

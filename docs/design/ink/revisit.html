@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>てがみ · 回信时重读</title>
+<style>
+@font-face{font-family:Yozai;src:url("Yozai-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+:root{
+ --paper:#fdfcf9;--ink:#242625;--shade:#203339;
+ --pad:clamp(26px,3.1vw,80px);--hand:Yozai,"Kaiti SC","STKaiti",serif;
+ --label:clamp(17px,1.25vw,26px);--size:clamp(21px,1.73vw,34px);
+ --row:clamp(40px,min(3.5vw,6.15vh),68px);
+ --faint:rgba(39,56,55,.19)
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--hand);margin:0;overflow:hidden}
+button,input,textarea{color:inherit;background:none;border:none;padding:0;font:inherit;min-width:0}
+button{cursor:pointer;min-height:42px;transition:opacity .16s,transform .16s}
+button:hover{opacity:.67}button:active{transform:scale(.97)}button:focus-visible{outline:1px dotted currentColor;outline-offset:5px}
+[hidden]{display:none!important}
+#intro,main,section{position:absolute;inset:0}
+#intro{z-index:2;width:100%;height:100%;cursor:pointer;min-height:0;transition:none}
+#intro:active{transform:none}#intro:hover{opacity:1}
+#film{width:100%;height:100%;display:block}
+main{opacity:0}
+header{position:absolute;inset:0 var(--pad) auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:1}
+header button{pointer-events:auto}
+#logo{width:clamp(83px,6.6vw,147px);min-height:0;line-height:0;margin-top:var(--pad)}
+#kana{display:block;width:100%;height:auto}
+/* Bookmark tabs hang from the top edge. */
+nav{display:flex;flex-direction:row-reverse;gap:clamp(8px,1.2vw,30px);margin-right:-8px}
+nav button{
+ position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;
+ width:clamp(44px,3.22vw,70px);font-size:var(--label);padding:calc(var(--pad) - 5px) 0 1.24em;
+ gap:.5em;transition:color .22s,transform .18s
+}
+nav button span{writing-mode:vertical-rl;letter-spacing:.18em;line-height:1.22;text-orientation:upright}
+nav button:before{content:"";position:absolute;inset:-6px 0 0;z-index:-1;background:#eae8de;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - .54em),0 100%);transform:translateY(-110%);transition:transform .32s cubic-bezier(.21,.7,.28,1)}
+nav button:hover{opacity:1}
+nav button:is(:hover,:focus-visible,[aria-current=true]):before{transform:translateY(0)}
+nav button[aria-current=true]{color:var(--paper)}
+nav button[aria-current=true]:before{background:var(--shade)}
+.icon{width:1.45em;height:1.45em;display:block;pointer-events:none}
+#inbox{display:grid;place-items:center}
+#headline{font:400 clamp(26px,2vw,42px) var(--hand);letter-spacing:.06em}
+#open{position:absolute;top:calc(50% + 56px);left:50%;translate:-50% 0}
+#open.mail{top:50%;translate:-50% -45%;display:flex;flex-direction:column;gap:clamp(14px,2.7vh,35px);font-size:var(--label);letter-spacing:.28em}
+#open.mail:hover{opacity:1}
+#open.mail>span{padding-left:.28em}
+#open.mail .arrow,#open:not(.mail) canvas{display:none}
+#envelope{width:clamp(205px,min(22vw,37vh),489px);height:auto;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+#open.mail:is(:hover,:focus-visible)>canvas{transform:translateY(-6px) rotate(-2deg)}
+#open.mail:active>canvas{transform:translateY(0)}
+.do,.back{display:inline-flex;align-items:center;justify-content:center;gap:.54em;letter-spacing:.12em;font-size:var(--label);white-space:nowrap}
+.arrow{position:relative;display:block;width:28px;height:1px;background:currentColor}
+.arrow:after{content:'';position:absolute;right:0;top:0;height:1px;width:8px;transform:rotate(36deg);transform-origin:right;background:currentColor}
+#switch{position:absolute;bottom:calc(var(--pad) - 7px);left:var(--pad);display:flex;align-items:center;gap:13px;font-size:clamp(16px,1.1vw,22px);letter-spacing:.1em}
+#switch i{border:1px solid #b8bbb8;border-radius:22px;width:49px;height:21px;display:flex;align-items:center}
+#switch i:before{content:'';width:9px;height:9px;border-radius:50%;background:var(--ink);margin-left:5px;transition:transform .24s}
+#switch[aria-checked=true] i:before{transform:translateX(27px)}
+body.quiet header{display:none}
+#letter{display:flex;align-items:stretch;justify-content:center}
+#letter:is(.solo,.alone) .side{width:min(57vw,840px);padding:clamp(92px,15vh,182px) 0 clamp(68px,10vh,124px)}
+#letter.pair .original{background:var(--shade);color:#f4f5ef;--faint:#ffffff38}
+#letter.pair .response{background:var(--paper)}
+.side{padding:clamp(30px,6.4vh,96px) clamp(36px,5.25vw,150px);width:50%;display:flex;flex-direction:column;min-width:0;min-height:0}
+.side h2{display:flex;align-items:center;gap:.43em;font:400 clamp(29px,2.24vw,50px)/1.3 var(--hand);letter-spacing:.11em;margin:0 0 clamp(18px,3.5vh,54px)}
+.side footer{display:flex;align-items:center;justify-content:space-between;gap:1.15em;margin-top:clamp(16px,3vh,40px);min-height:44px;font-size:var(--label)}
+.thread{display:flex;align-items:center;gap:.7em;flex:1;color:inherit;opacity:.56}
+.thread:before,.thread:after{content:'';flex:1;height:1px;background:currentColor;opacity:.46}
+.thread .icon{width:1.62em;height:1.62em}
+.pair .original .thread:after,.response .thread .icon,.response .thread:after{display:none}
+.side footer button{position:relative}
+.side footer .icon{width:1.6em;height:1.6em;transition:transform .28s}
+.side footer .do:hover .icon{transform:translateY(-2px) rotate(-9deg)}
+.side footer .back:hover .icon{transform:rotate(-6deg)}
+#local{font-size:clamp(15px,1.03vw,21px);color:#6e726e;letter-spacing:.05em;white-space:nowrap}
+#sample,#paper{width:100%;flex:1;min-height:0;resize:none;outline:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--faint) transparent}
+#sample,#paper textarea,#paper input{font:400 var(--size)/var(--row) var(--hand);letter-spacing:.04em;caret-color:currentColor}
+#sample::placeholder{color:currentColor;opacity:.6}
+#sample:focus::placeholder{opacity:.24}
+/* Each field starts on a whole line. Only the sheet scrolls. */
+#paper{overflow-anchor:none;display:flex;flex-direction:column;scroll-padding-block:var(--row);padding-right:5px}
+#paper textarea,#paper input{
+ display:block;flex-shrink:0;width:100%;resize:none;overflow:hidden;outline:0;border-radius:0;
+ background:linear-gradient(to top,var(--faint) 1px,transparent 1px) 0 0/100% var(--row) repeat-y;
+ height:var(--row);box-sizing:border-box;appearance:none
+}
+#paper textarea:focus,#paper input:focus{--faint:rgba(43,64,66,.33)}
+#paper textarea::placeholder,#paper input::placeholder{color:#6a736d;opacity:.9;font-size:.86em}
+#paper textarea:focus::placeholder,#paper input:focus::placeholder{opacity:.63}
+#paper #opening,#paper #draft,#paper #wish{text-indent:2.08em}
+#paper #signature,#paper #date{text-align:right;padding-right:.3em}
+#paper textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+#paper #draft{min-height:calc(var(--row) * 3)}
+@supports (height:round(nearest,10px,1px)){
+ :root{--row:round(nearest,clamp(40px,min(3.5vw,6.15vh),68px),1px)}
+}
+@media(max-height:660px){
+ :root{--row:36px;--size:20px}
+ .side{padding:20px 4vw}
+ .side h2{font-size:26px;margin-bottom:12px}.side footer{margin-top:12px}
+ #letter:is(.solo,.alone) .side{padding-block:72px 42px}
+ nav button{padding-top:16px}
+}
+@media(max-width:990px){.side{padding-inline:4vw}#letter:is(.solo,.alone) .side{width:60vw}}
+@media(max-width:760px){
+ :root{--row:36px;--label:16px;--size:20px}
+ nav{gap:3px}nav button{width:40px;padding-top:18px}
+ #letter.pair .side{width:100%;padding:18px 7vw}
+ #letter.pair{flex-direction:column}.pair .original{height:33%}.pair .response{height:67%}
+ .side h2{font-size:24px;margin-bottom:10px}
+ .side footer{margin-top:9px;gap:10px;min-height:42px}
+ .thread{gap:6px}
+ #letter:is(.solo,.alone) .side{width:86%;padding-block:130px 70px}
+ #local{font-size:14px}
+}
+#historyLink{z-index:1;position:absolute;bottom:calc(var(--pad) - 7px);right:var(--pad);font-size:clamp(16px,1.1vw,22px);gap:.65em;letter-spacing:.07em}
+#historyLink .icon{width:1.58em;height:1.58em}
+#historyLink:hover .icon{transform:rotate(-6deg)}
+#archive{width:min(57vw,840px);margin:auto;display:flex;flex-direction:column;padding:clamp(98px,15vh,182px) 0 clamp(84px,11vh,145px)}
+#archive h2{align-items:baseline;gap:.65em;white-space:nowrap;margin:0}
+#total{font-size:.55em;letter-spacing:.02em;color:#69736e}
+.indexHead,.readHead,.pager,#filters{display:flex;align-items:center}
+.indexHead{gap:.8em;justify-content:space-between;border-bottom:1px solid var(--faint);padding-bottom:1.3em;flex-wrap:wrap}
+#filters{gap:1.15em;font-size:var(--label)}
+#filters button{letter-spacing:.06em;color:#707671;position:relative}
+#filters button[aria-pressed=true]{color:var(--ink)}
+#filters button[aria-pressed=true]:after{content:"";height:3px;border-top:1.5px solid currentColor;border-radius:50%;position:absolute;bottom:3px;left:0;right:0;transform:rotate(-3deg)}
+#register{position:relative;flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--faint) transparent;min-height:0;overscroll-behavior:contain}
+#register h3{font:400 var(--label) var(--hand);letter-spacing:.05em;color:#67726d;margin:1.55em 0 .35em}
+.entry{width:100%;display:flex;gap:clamp(12px,1.7vw,32px);align-items:center;text-align:left;border-bottom:1px solid #293b3919;padding:0 .55em;min-height:clamp(58px,7.5vh,86px);font-size:var(--label)}
+.entry:focus-visible{outline-offset:-3px}
+.entry time{min-width:2.35em}
+.entry .icon{width:1.25em;height:1.25em}
+.entry .kind{font-size:1.12em;letter-spacing:.08em}
+.entry .position{color:#6b736e;letter-spacing:.04em;font-size:.94em}
+.entry .post{margin-left:auto;color:#59645e;font-size:.86em;white-space:nowrap}
+.entry .arrow{width:1.2em}
+.entry:hover,.entry:focus-visible{background:#293b3907;opacity:1}
+#archive footer{margin-top:1.1em}
+@media(max-width:990px) and (min-width:761px){#archive{width:62%;padding-top:max(147px,17vh)}.readHead{margin-top:24px}.pair .readHead{margin-top:0}}
+#archive footer small{font-size:clamp(14px,1vw,19px);color:#727971;letter-spacing:.06em}
+.readHead{margin-bottom:clamp(18px,3.5vh,54px);gap:.9em;flex-wrap:wrap}
+.readHead h2{margin:0}
+#stamp,.pager{font-size:clamp(15px,1.04vw,22px);letter-spacing:.03em}
+#stamp{opacity:.7}
+.pager{margin-left:auto;gap:1em}
+.pager button:disabled{opacity:.28;cursor:default}
+.pager button{min-height:36px}
+#turn{z-index:3;position:fixed;inset:0;width:100%;height:100%;touch-action:manipulation}
+#turn canvas{display:block;width:100%;height:100%}
+#turn:active,#turn:hover{opacity:1;transform:none}
+#inbox.inFlight #envelope{visibility:hidden}
+@media(max-height:660px){#archive{padding-block:70px 56px}.indexHead{padding-bottom:6px}.readHead{margin-bottom:10px}}
+@media(max-width:1100px){.entry .position{display:none}}
+@media(max-width:760px){
+ #archive{width:86%;padding-block:128px 68px}
+ #filters{font-size:15px;gap:10px}
+ .indexHead{padding-bottom:8px}.indexHead h2{font-size:22px}
+ .readHead{gap:5px 12px;margin-bottom:9px}
+ .pager{gap:12px;font-size:14px}
+ .readHead #stamp{font-size:13px}
+ .entry{gap:10px;padding:0 3px}
+ .entry .post{font-size:13px}
+ .entry .arrow{display:none}
+ #archive footer small{font-size:13px}
+}
+
+/* Keep the reply heading and sheet stationary while leafing back. */
+#replyAnchor{font-size:clamp(15px,1.04vw,22px);letter-spacing:.03em;color:#636e69}
+#lookup .resumeHint{display:none}
+#lookup .icon{width:1.36em;height:1.36em}
+#sample[readonly]:focus::placeholder{opacity:.6}
+@media(max-width:760px){
+ #replyAnchor{font-size:14px}
+ #lookup .resumeHint{display:inline;font-size:.9em;letter-spacing:.04em}
+ .pair .original footer{gap:8px;letter-spacing:0}
+ .pair .original footer button{gap:.38em;letter-spacing:.05em}
+}
+@media(max-width:760px) and (max-height:580px){
+ #letter.pair .side{padding-block:6px}
+ .pair .readHead,.pair .response h2{margin-bottom:3px}
+ .pair .side footer{margin-top:2px;min-height:36px}
+ .pair .side footer button{min-height:36px}
+ .pair .original{height:40%}.pair .response{height:60%}
+}
+@media(max-width:360px){
+ .pair .original footer .thread .icon{display:none}
+ .pair .original footer button{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main id="ui" inert>
+<header id="top"><button id="logo" title="重播手写动画" aria-label="てがみ，重播手写动画"><canvas id="kana" width="300" height="101" lang="ja">てがみ</canvas></button><nav aria-label="通信">
+<button id="home" aria-current="true"><canvas class="icon" data-icon="envelope" aria-hidden="true"></canvas><span>信箱</span></button>
+<button id="drafts"><canvas class="icon" data-icon="drafts" aria-hidden="true"></canvas><span>草稿</span></button>
+<button id="new"><canvas class="icon" data-icon="pen" aria-hidden="true"></canvas><span>写信</span></button>
+</nav></header>
+<section id="inbox"><div id="headline" hidden></div>
+<button id="open" class="do mail"><canvas id="envelope" width="330" height="222" aria-hidden="true"></canvas><span>拆信</span><i class="arrow"></i></button></section>
+<button id="historyLink" class="do" aria-label="全部信件"><canvas class="icon" data-icon="archive" aria-hidden="true"></canvas>全部信件</button>
+<section id="archive" class="side" hidden aria-label="全部信件">
+ <div class="indexHead">
+  <h2>全部信件 <small id="total"></small></h2>
+  <div id="filters" role="group" aria-label="筛选信件"><button data-filter="all">全部</button><button data-filter="in">收到</button><button data-filter="out">寄出</button></div>
+ </div>
+ <div id="register"></div>
+ <footer><button id="latest" class="back"><canvas class="icon" data-icon="envelope" aria-hidden="true"></canvas>最新来信</button><i class="thread" aria-hidden="true"><canvas class="icon" data-icon="twig"></canvas></i><small>演示记录</small></footer>
+</section>
+<section id="letter" hidden>
+<article class="side original">
+<div class="readHead"><h2 id="letterKind">来信</h2><time id="stamp" aria-live="polite" aria-atomic="true"></time>
+<div id="pager" class="pager"><button id="older">‹ 上一封</button><button id="newer">下一封 ›</button></div></div>
+<textarea aria-label="来信正文试字" id="sample" placeholder="在这里试写几行字" spellcheck="false"></textarea>
+<footer>
+<button class="back" id="return"><canvas class="icon" data-icon="envelope" aria-hidden="true"></canvas><span id="returnLabel">信箱</span></button>
+<i class="thread" aria-hidden="true"><canvas class="icon" data-icon="twig"></canvas></i>
+<button id="lookup" class="do" aria-controls="letterKind stamp sample" hidden><canvas class="icon" data-icon="drafts" aria-hidden="true"></canvas><span id="lookupLabel">上次寄出</span><span id="backLabel" hidden>回到原信<span class="resumeHint">，继续写</span></span></button>
+<button id="reply" class="do"><canvas class="icon" data-icon="pen" aria-hidden="true"></canvas>回信</button>
+</footer>
+</article>
+<article class="side response"><h2><span id="title">回信</span><small id="replyAnchor" hidden></small></h2>
+<div id="paper" role="group" aria-label="横线信纸">
+<input id="greeting" placeholder="称呼：" aria-label="称呼" autocomplete="off">
+<textarea id="opening" rows="1" placeholder="问候语" aria-label="问候语" spellcheck="false"></textarea>
+<textarea id="draft" rows="1" placeholder="正文" aria-label="正文" spellcheck="false"></textarea>
+<textarea id="wish" rows="1" placeholder="祝语" aria-label="祝语" spellcheck="false"></textarea>
+<input id="signature" placeholder="署名" aria-label="署名" autocomplete="off">
+<input id="date" placeholder="年　月　日" aria-label="日期" autocomplete="off">
+</div>
+<footer><small id="local">仅在本页暂存</small><i class="thread" aria-hidden="true"></i>
+<button class="do" id="save"><canvas class="icon" data-icon="fold" aria-hidden="true"></canvas>收起</button></footer>
+</article>
+</section>
+<button id="switch" role="switch" aria-checked="false">专注<i></i></button>
+</main>
+<button id="turn" hidden aria-label="跳过拆信动画"><canvas id="turnCanvas"></canvas></button>
+<button id="intro" aria-label="跳过手写动画"><canvas id="film"></canvas></button>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),canvas=$('film'),ctx=canvas.getContext('2d'),reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const clamp=x=>Math.max(0,Math.min(1,x)),ease=t=>(t=clamp(t),t*t*(3-2*t)),mix=(a,b,f)=>a+(b-a)*f;
+let R,mid,width,height,job,active=false,now=0;
+function resize(){
+ width=innerWidth;height=innerHeight;
+ const d=Math.min(2,devicePixelRatio||1);
+ canvas.width=Math.round(width*d);canvas.height=Math.round(height*d);
+ R=Math.min(width/1360,height/785);
+ mid=width/2/R;
+ ctx.setTransform(R*d,0,0,R*d,width*d/2,height*d/2);
+ ctx.lineCap=ctx.lineJoin='round';
+ redrawMarks();
+ if(active)render(now)
+}
+// Pen centerlines in writing order. The same sampled point drives both nib and wet stroke.
+const script=[
+ // て
+ [0,620,'M3 14 Q6 17 14 15 C32 11 50 6 66 5 Q71 5 65 7 C48 14 33 29 34 46 C35 60 47 66 62 67'],
+ // が
+ [792,1290,'M98 26 Q102 29 109 27 C120 24 134 18 139 23 C145 29 136 59 128 64 Q125 67 117 57'],
+ [1440,1725,'M126 3 Q128 6 125 14 C118 33 106 53 98 63'],
+ [1900,2070,'M150 19 C159 24 166 33 168 40'],
+ [2175,2250,'M155 5 Q161 8 164 13'],
+ [2335,2410,'M165 0 Q171 3 174 8'],
+ // み
+ [2555,3100,'M211 11 Q215 13 222 11 L239 7 Q244 6 242 10 C236 22 225 49 217 58 C209 67 201 57 204 49 C210 31 251 36 277 54'],
+ [3220,3420,'M261 25 C263 43 254 62 238 70']
+].map(([a,b,d])=>{
+ const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',d);
+ const length=path.getTotalLength(),count=Math.ceil(length*1.4);
+ const pts=Array.from({length:count+1},(_,i)=>path.getPointAtLength(length*i/count));
+ return {a,b,pts,count}
+});
+function point(s,t){
+ const p=clamp((t-s.a)/(s.b-s.a)),k=p*.63+ease(p)*.37;
+ return Math.round(k*s.count)
+}
+function pen(t){t=Math.max(0,t);
+ for(let j=0;j<script.length;j++){
+  const s=script[j];
+  if(t<s.a){
+   const prev=script[j-1],A=prev.pts[prev.count],B=s.pts[0],u=(t-prev.b)/(s.a-prev.b);
+   return [mix(A.x,B.x,ease(u)),mix(A.y,B.y,ease(u))-14*Math.sin(u*Math.PI)]
+  }
+  if(t<=s.b){const p=s.pts[point(s,t)];return [p.x,p.y]}
+ }
+ const end=script.at(-1).pts.at(-1);return [end.x,end.y]
+}
+function write(t,ctx=canvas.getContext("2d"),width=1){
+ ctx.strokeStyle='#242726';
+ for(const s of script){
+  if(t<s.a)break;
+  let end=point(s,t);
+  for(let j=1;j<=end;j++){
+   const a=s.pts[j-1],b=s.pts[j],f=(b.y-a.y)/Math.hypot(b.x-a.x,b.y-a.y);
+   const flow=Math.sin(Math.PI*j/s.count);
+   ctx.lineWidth=width*(2.36+1.66*Math.max(0,f)+.95*flow);
+   ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()
+  }
+ }
+}
+// Original line study based on the supplied hand pose. Extend the forearm to the edge at every size.
+function hand(x,y,t){
+ ctx.save();ctx.translate(x,y);
+ const [,tip]=pen(t);
+ let mean=0;
+ for(let i=-140;i<=140;i+=20)mean+=pen(Math.max(0,t+i))[1]/15;
+ const rot=.015*Math.sin(t*.0025)-.08*ease((t-3440)/440)+.002*(tip-mean);
+ ctx.rotate(rot);ctx.scale(1.52,1.52);ctx.translate(-485,-375);
+ const left=485-(mid+x+225)/1.52;
+ ctx.lineWidth=.86;ctx.strokeStyle='#343634';ctx.fillStyle='#fdfcf9';
+ const draw=(d,opaque=false)=>{let p=new Path2D(d);if(opaque)ctx.fill(p);ctx.stroke(p)};
+ draw('M'+left+' 71 C'+(left+70)+' 102 161 200 249 246 Q280 258 300 254 C316 251 322 239 347 232 L368 221 Q375 216 385 222 L427 246 C440 253 440 266 448 283 C454 296 451 302 456 314 Q460 332 445 323 L438 318 Q440 332 423 331 C419 332 422 346 426 347 Q432 349 439 337 Q443 358 427 353 L415 348 Q414 369 398 353 Q381 365 385 341 Q388 306 357 321 C342 330 326 336 308 337 Q293 338 276 327 C245 307 217 317 '+left+' 260',true);
+ draw('M381 319 C391 320 400 328 415 324 C424 324 439 320 434 307 Q432 300 418 294 M384 339 Q389 322 399 328 C410 332 396 358 392 352 Q390 349 396 348 Q403 358 409 359 Q415 360 417 347 Q416 343 411 346 Q396 355 402 337 Q407 324 416 334 Q419 340 415 347 M417 332 Q425 332 430 328');
+ draw('M485 375L462 358L322 202Q318 197 323 194Q327 192 331 196L473 354Z',true);
+ draw('M465 356L473 354 M478 369L481 368L485 375Z');
+ draw('M436 313 C438 305 428 296 413 291 L382 284 Q365 280 358 271 C351 261 363 257 367 270 C375 293 387 286 377 266 Q388 281 398 287 Q409 291 412 292 L427 302 Q436 320 414 325 Q403 327 380 318 C363 310 345 335 326 333 Q297 335 288 323 C276 308 290 285 296 294 C301 301 288 314 298 321 Q302 326 318 327 Q344 331 328 336',true);
+ draw('M415 293 Q402 290 388 287 M412 322 Q424 323 425 309 Q426 301 420 299 Q420 314 412 320 Q410 322 412 322 M420 291 C412 278 416 263 423 260 Q434 256 422 273 Q410 287 397 269 C389 260 395 237 399 253 Q401 264 396 271');
+ ctx.restore()
+}
+const duration=5520;
+function render(ms){
+ now=ms;
+ const blend=ease((ms-4740)/780);
+ $('ui').style.opacity=blend;
+ $('intro').style.opacity=1-ease((ms-4370)/490);
+ ctx.clearRect(-mid,-height/(2*R),2*mid,height/R);
+ const t=ms-425;
+ ctx.save();ctx.globalAlpha=ease(ms/320);
+ ctx.save();ctx.translate(-140,-30);ctx.rotate(-.036);write(t);ctx.restore();
+ const [x,y]=pen(Math.max(0,t)),start=ease(ms/425),end=ease((t-3420)/540);
+ ctx.globalAlpha*=1-ease((t-3480)/465);
+ if(ctx.globalAlpha>.001)hand(-140+x*Math.cos(.036)+y*Math.sin(.036)-124*(1-start)-158*end,
+  -30+y*Math.cos(.036)-x*Math.sin(.036)-82*(1-start)-113*end,t);
+ ctx.restore()
+}
+function finish(){
+ cancelAnimationFrame(job);active=false;$('intro').hidden=true;$('ui').style.opacity=1;$('ui').inert=false
+}
+function start(manual=false){
+ cancelAnimationFrame(job);
+ if(!manual&&reduce.matches)return finish();
+ $('ui').inert=true;$('intro').hidden=false;active=true;now=0;resize();
+ let epoch;
+ function step(t){epoch??=t;if(t-epoch>=duration)return finish();render(t-epoch);job=requestAnimationFrame(step)}
+ job=requestAnimationFrame(step)
+}
+// Reuse the pen strokes at a smaller optical size in the corner.
+function fitDrawing(node,w,h){
+ const physical=Math.max(1,window.devicePixelRatio||1)*node.offsetWidth;
+ if(!physical)return;
+ const ratio=Math.ceil(physical*1.8)/w;
+ node.width=Math.round(w*ratio);node.height=Math.round(h*ratio);
+ const g=node.getContext('2d');g.scale(ratio,ratio);return g
+}
+function redrawMarks(){
+ const mark=fitDrawing($('kana'),300,101);
+ if(mark){
+  mark.translate(9,19);mark.rotate(-.036);mark.lineCap=mark.lineJoin='round';write(3420,mark,1.28)
+ }
+ drawEnvelope();
+ document.querySelectorAll('canvas.icon').forEach(drawIcon)
+}
+function drawIcon(icon){
+ const p=fitDrawing(icon,36,36);if(!p)return;
+ p.lineCap=p.lineJoin='round';p.strokeStyle=p.fillStyle=getComputedStyle(icon).color;
+ p.lineWidth=1.45;
+ const line=(d,fill=false)=>{const q=new Path2D(d);if(fill)p.fill(q);p.stroke(q)};
+ switch(icon.dataset.icon){
+  case 'envelope':
+   line('M3 9Q18 8.5 33 9L33 27Q18 27.6 3 27Z M3 9L16 19Q18 20.6 20 19L33 9 M3 27L14 17.7 M33 27L22 17.7');break;
+  case 'archive':
+   line('M3 10L32 10L32 16L3 16Z M6 16L6 29L29 29L29 16 M14 21H21 M7 6H28');break;
+  case 'drafts':
+   line('M7 8L26 5L29 28L10 31Z M25 6L30 6L31 25L29 25 M11 13L22 11 M12 18L23 16 M13 23L19 22');break;
+  case 'pen':
+   line('M6 27L9 20L25 4Q27 2 29 4L30 5Q32 7 30 9L14 25Z M9 20L14 25 M23 6L28 11 M6 27L10 23 M4 31Q10 29 16 30T31 29');break;
+  case 'fold':
+   line('M6 6L29 6L29 22L20 31L6 30Z M20 30L20 22L29 22 M12 13L23 13 M12 18L19 18');break;
+  case 'twig':
+   p.lineWidth=1.1;line('M3 26Q17 16 31 13 M13 20Q12 15 5 13Q6 19 13 20 M20 17Q22 10 28 7Q28 13 20 17 M16 19Q22 23 27 22Q23 18 16 19 M17 18Q15 14 16 9Q20 13 17 18');
+   break
+ }
+}
+// The mailbox and the first frame share the same outline, angle and seal.
+function stationery(p,t=0){
+ const lift=ease(t/.27),unseal=ease(t/.135),pull=ease((t-.22)/.41),expand=ease((t-.58)/.42);
+ const hinge=Math.cos(lift*Math.PI);
+ p.lineCap=p.lineJoin='round';p.lineWidth=1.35;
+ const ink='#383a36',ivory='#fdfcf9';
+ const trace=(d,fill=null,line=ink,w=1.35)=>{
+  const path=new Path2D(d);
+  if(fill){p.fillStyle=fill;p.fill(path)}
+  if(line){p.lineWidth=w;p.strokeStyle=line;p.stroke(path)}
+ };
+ const flap='M28 46 Q91 94 156 139 Q164 145 173 139 Q235 95 301 46 Q189 45 28 46Z';
+ const top=54-173*pull-81*expand;
+ const envOpacity=1-ease((t-.55)/.24);
+ const paperSide=(front)=>{
+  p.save();
+  const wide=1+2.05*expand,high=1+3.55*expand;
+  const cx=165,cy=top+68;
+  p.translate(cx,cy);p.rotate(.036*Math.sin(Math.PI*pull)-.016*Math.sin(Math.PI*expand));p.scale(wide,high);p.translate(-cx,-68);
+  p.globalAlpha*=1-ease((t-.71)/.25);
+  if(front&&pull>.5){
+   p.shadowBlur=9;p.shadowColor='#44362616';p.shadowOffsetY=4
+  }
+  trace('M42 0H288V135H42Z',ivory,'#565d56',1/wide);
+  p.shadowColor='transparent';
+  p.globalAlpha*=ease((t-.25)/.26)*(1-ease((t-.65)/.19));
+  for(let j=0;j<5;j++){
+   const y=39+17*j;
+   trace('M64 '+y+' L'+(j===4?167:263)+' '+y,null,'#9a9f947d',.72/high)
+  }
+  trace('M151 24Q164 18 179 17 M163 20Q157 21 156 15Q161 15 163 20 M168 18Q174 13 178 14Q174 18 168 18 M166 19Q171 19 176 23Q169 24 166 19',null,ink,1/wide);
+  p.restore()
+ };
+ const dy=76*lift+69*pull+130*expand;
+ p.save();p.globalAlpha*=envOpacity;
+ p.translate(0,dy);
+ if(hinge<0){
+  p.save();p.translate(0,46);p.scale(1,hinge);p.translate(0,-46);
+  trace(flap,'#efeee8');p.restore()
+ }
+ trace('M31 46 Q90 45 161 46 T298 46 Q301 46 301 49 Q300 121 302 196 Q302 199 299 199 Q201 198 158 199 T32 199 Q29 199 29 196 Q30 126 28 49 Q28 46 31 46Z','#e8e8e1');
+ if(pull<1)paperSide(false);
+ trace('M28 46 Q91 94 156 139 Q164 145 173 139 Q235 95 301 46 L302 198 Q201 198 158 199 T30 199Z',ivory);
+ trace('M30 198 Q75 160 130 121 M301 198 Q250 155 199 121',null,ink,1.05);
+ if(hinge>0){
+  p.save();p.translate(0,46);p.scale(1,hinge);p.translate(0,-46);
+  trace(flap,ivory);p.restore()
+ }
+ if(unseal<1){
+  p.globalAlpha*=1-unseal;p.translate(165,142-17*unseal);p.rotate(.34*unseal);p.translate(-165,-142);
+  trace('M177 142A12 12 0 1 0 153 142A12 12 0 1 0 177 142',ivory,ink,1.05);
+  trace('M158 151 Q165 143 171 133 M165 142 Q166 135 162 134 Q160 138 165 142 M163 145 Q168 140 172 143 Q170 147 163 145',ink,ink,1.02)
+ }
+ p.restore();
+ if(pull>=1){
+  p.save();p.translate(0,145+32*expand);paperSide(true);p.restore()
+ }
+}
+function drawEnvelope(){
+ const p=fitDrawing($('envelope'),330,222);if(!p)return;
+ p.translate(165,122);p.rotate(-.045);p.translate(-165,-122);stationery(p)
+}
+let opening=null;
+const openDuration=1720;
+function beginOpening(){
+ if(reduce.matches)return readLetter(letters[0],false);
+ const el=$('envelope'),r=el.getBoundingClientRect(),s=el.offsetWidth/330;
+ const matrix=new DOMMatrix(getComputedStyle(el).transform==='none'?undefined:getComputedStyle(el).transform);
+ const angle=Math.atan2(matrix.b,matrix.a);
+ const layer=$('turnCanvas'),d=Math.min(2,devicePixelRatio||1);
+ layer.width=innerWidth*d;layer.height=innerHeight*d;
+ opening={x:r.x+r.width/2,y:r.y+r.height/2,s,angle,d,raf:0};
+ $('turn').hidden=false;$('inbox').classList.add('inFlight');$('ui').inert=true;
+ $('turn').focus({preventScroll:true});
+ openingFrame(0);
+ let start;
+ const frame=ms=>{
+  if(!opening)return;
+  start??=ms;
+  const t=clamp((ms-start)/openDuration);
+  openingFrame(t);
+  if(t<1)opening.raf=requestAnimationFrame(frame);
+  else endOpening()
+ };
+ opening.raf=requestAnimationFrame(frame)
+}
+function openingFrame(t){
+ const {x,y,s,angle,d}=opening,p=$('turnCanvas').getContext('2d');
+ p.setTransform(d,0,0,d,0,0);p.clearRect(0,0,innerWidth,innerHeight);
+ const align=ease(t/.48);
+ p.save();p.translate(mix(x,innerWidth/2,align),mix(y,innerHeight/2,align));
+ p.rotate(angle*(1-align));p.scale(s,s);p.translate(0,11);
+ p.rotate(-.045*(1-align));p.translate(-165,-122);
+ stationery(p,t);p.restore();
+ $('inbox').style.opacity=1-ease(t/.18);
+ if(t>=.68&&!opening.reading){
+  opening.reading=true;readLetter(letters[0],false)
+ }
+ if(opening.reading){
+  const reveal=ease((t-.755)/.245);
+  $('letter').style.opacity=reveal;
+  $('letter').style.transform='translateY('+(1-reveal)*12+'px)'
+ }
+}
+function endOpening(){
+ if(!opening)return;
+ const visible=opening.reading;cancelAnimationFrame(opening.raf);opening=null;
+ $('turn').hidden=true;$('inbox').classList.remove('inFlight');$('inbox').style.opacity='';
+ $('letter').style.opacity='';$('letter').style.transform='';
+ $('ui').inert=false;if(!visible)readLetter(letters[0],false)
+}
+$('turn').onclick=endOpening;
+addEventListener('resize',endOpening)
+
+// Fictional postmarks only. No letter text or personal mail is imported.
+const postmarks=[
+ ['12-23','17:08',1],['12-19','20:12',0],['12-14','15:25',1],
+ ['12-08','09:41',0],['12-01','18:23',1],['11-28','21:16',0],
+ ['11-19','10:28',1],['11-14','16:52',1],['11-09','19:04',0],
+ ['11-02','14:26',1],['10-28','19:30',0],['10-21','11:15',1]
+];
+const letters=postmarks.map(([date,time,incoming],i)=>{
+ const [month,day]=date.split('-').map(Number);
+ return {id:postmarks.length-i,month,day,time,received:!!incoming,kind:incoming?'来信':'寄件',text:'',scroll:0}
+});
+let selected=letters[0],filter='all',fromList=false,listY=0;
+const list=$('register');
+function visibleLetters(){
+ return letters.filter(l=>filter==='all'||l.received===(filter==='in'))
+}
+function dayLabel(l){return l.month+'月'+l.day+'日'}
+function fullDate(l){return dayLabel(l)+'　'+l.time}
+function renderIndex(){
+ const records=visibleLetters();
+ $('total').textContent=records.length+' 封';
+ for(const b of $('filters').children)b.setAttribute('aria-pressed',String(filter===b.dataset.filter));
+ list.replaceChildren();
+ let month=0;
+ for(const item of records){
+  if(month!==item.month){
+   month=item.month;const h=document.createElement('h3');h.textContent='2026 年 '+month+' 月';list.append(h)
+  }
+  const row=document.createElement('button');row.className='entry';row.dataset.id=item.id;
+  const status=item.received?(drafts['reply'+item.id]?'有回信草稿':''):'已送达';
+  row.innerHTML='<time>'+item.day+' 日</time><canvas class="icon" data-icon="'+(item.received?'envelope':'pen')+'" aria-hidden="true"></canvas><span class="kind">'+item.kind+'</span><span class="position">第 '+item.id+' 封</span><span class="post">'+status+'</span><i class="arrow"></i>';
+  row.onclick=()=>readLetter(item,true);list.append(row)
+ }
+ list.scrollTop=listY
+}
+function readLetter(item,inHistory){
+ selected=item;fromList=inHistory;show('read')
+}
+// The full register runs newest first. A lookup never changes the reply or list cursor.
+let reference=null;
+function previousSent(){
+ return letters.slice(letters.indexOf(selected)+1).find(l=>!l.received)
+}
+function readHeader(){
+ const item=reference||selected,group=fromList?visibleLetters():letters,k=group.indexOf(selected);
+ const lookup=$('lookup');
+ lookup.hidden=view!=='reply'||!selected.received||!previousSent();
+ $('lookupLabel').hidden=!!reference;
+ $('backLabel').hidden=!reference;
+ lookup.title=reference?'回到原信，继续写（Esc）':'查阅上次寄出（Alt + R）';
+ lookup.setAttribute('aria-keyshortcuts',reference?'Escape Alt+R':'Alt+R');
+ $('letterKind').textContent=item.kind;
+ $('stamp').textContent=fullDate(item)+(item.received?'':' · 已送达');
+ $('stamp').title='示例邮戳 · 寄信地当地时间';
+ if($('sample').value!==item.text)$('sample').value=item.text;
+ $('sample').readOnly=!item.received;
+ $('sample').placeholder=item.received?'在这里试写几行字':'演示寄件，正文留空';
+ $('sample').setAttribute('aria-label',item.received?'来信正文试字':'寄出信件正文');
+ $('sample').scrollTop=item.scroll;
+ $('reply').hidden=!item.received||view==='reply';
+ $('pager').hidden=view==='reply'||!fromList;
+ $('older').disabled=k>=group.length-1;
+ $('newer').disabled=k<=0;
+ $('older').onclick=()=>readLetter(group[k+1],true);
+ $('newer').onclick=()=>readLetter(group[k-1],true);
+ $('returnLabel').textContent=fromList?'全部信件':'信箱';
+ $('return').querySelector('canvas').dataset.icon=fromList?'archive':'envelope'
+}
+const sample=$('sample');
+sample.oninput=()=>{if(!reference&&selected.received)selected.text=sample.value};
+sample.onscroll=()=>{if(view==='read'||view==='reply')(reference||selected).scroll=sample.scrollTop};
+function toggleReference(){
+ if(view!=='reply'||$('lookup').hidden)return;
+ (reference||selected).scroll=sample.scrollTop;
+ reference=reference?null:previousSent();
+ readHeader();
+ // Leave the live fields in place. The writer may also have edited beside the sent letter.
+ if(!reference)focusField(fields[current],paper.scrollTop)
+}
+$('lookup').onclick=toggleReference;
+for(const b of $('filters').children)b.onclick=()=>{
+ filter=b.dataset.filter;listY=0;renderIndex();redrawMarks()
+};
+function historyPage(){
+ show('history');
+ if(fromList){
+  const row=list.querySelector('[data-id="'+selected.id+'"]');
+  if(row){
+   row.focus({preventScroll:true});
+   if(row.offsetTop+row.offsetHeight<=list.scrollTop||row.offsetTop>=list.scrollTop+list.clientHeight)row.scrollIntoView({block:'nearest'})
+  }
+ }
+}
+$('historyLink').onclick=historyPage;
+$('latest').onclick=()=>show('home');
+function draftKey(v){return v==='new'?'new':'reply'+selected.id}
+function resumeDraft(){
+ if(!last||!drafts[last])return show('new');
+ if(last==='new')return show('new');
+ selected=letters.find(l=>'reply'+l.id===last);fromList=visibleLetters().includes(selected);show('reply')
+}
+let view='home',quiet=false,last='reply';
+const paper=$('paper'),fields=Array.from(paper.querySelectorAll('textarea,input'));
+const drafts={};
+let current=0;
+const editing=()=>view==='reply'||view==='new';
+function stash(){
+ if(!editing())return;
+ const key=draftKey(view),d=fields[current],values=fields.map(f=>f.value);
+ delete drafts[key];
+ drafts[key]=values.some(s=>s.trim())?{
+  values,current,start:d.selectionStart,end:d.selectionEnd,direction:d.selectionDirection,scroll:paper.scrollTop
+ }:null;
+ if(!drafts[key])delete drafts[key];
+ last=Object.keys(drafts).at(-1)
+}
+function restore(v){
+ const saved=drafts[draftKey(v)];
+ current=saved?.current??0;
+ fields.forEach((field,i)=>field.value=saved?.values[i]??'');
+ fitLines();
+ focusField(fields[current],saved?.scroll??0,saved)
+}
+function focusField(d,y,saved){
+ const start=saved?.start??d.selectionStart,end=saved?.end??d.selectionEnd;
+ const direction=saved?.direction??d.selectionDirection;
+ d.focus({preventScroll:true});
+ d.setSelectionRange(start,end,direction);
+ paper.scrollTop=y;
+ // Some browsers scroll to the caret one frame after focus.
+ requestAnimationFrame(()=>{
+  if(document.activeElement===d&&d.selectionStart===start&&d.selectionEnd===end)paper.scrollTop=y
+ })
+}
+// Work in full line boxes so wrapped paragraphs and all later fields stay on the rules.
+function fitLines(){
+ if(!editing()||!paper.clientHeight)return;
+ const row=parseFloat(getComputedStyle($('draft')).lineHeight);
+ const y=paper.scrollTop;
+ const base=Math.max(3,Math.floor(paper.clientHeight/row)-fields.length+1);
+ for(const field of [$('opening'),$('draft'),$('wish')]){
+  field.style.height=row+'px';
+  const natural=Math.ceil((field.scrollHeight-1)/row);
+  const count=Math.max(field===$('draft')?base:1,natural);
+  field.style.height=count*row+'px';
+  field.scrollTop=0
+ }
+ paper.scrollTop=y
+}
+const observer=new ResizeObserver(fitLines);observer.observe(paper);
+document.fonts.ready.then(()=>{fitLines();redrawMarks()});
+fields.forEach((field,i)=>{
+ field.addEventListener('focus',()=>{current=i});
+ field.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229||e.key!=='Enter'||e.shiftKey||field.id==='draft')return;
+  e.preventDefault();(fields[i+1]||$('save')).focus()
+ });
+ field.addEventListener('input',()=>{
+  if(field.tagName!=='TEXTAREA')return;
+  fitLines();
+  // Follow the insertion point without pulling the whole sheet to its end.
+  const pre=field.value.slice(0,field.selectionEnd);
+  const mirror=field.cloneNode(false);
+  mirror.removeAttribute('id');
+  mirror.style.cssText='position:absolute;visibility:hidden;top:0;left:0;height:0;pointer-events:none;min-height:0;width:'+field.clientWidth+'px;text-indent:'+getComputedStyle(field).textIndent;
+  mirror.tabIndex=-1;mirror.value=pre;paper.append(mirror);
+  const edge=field.getBoundingClientRect().top-paper.getBoundingClientRect().top+mirror.scrollHeight;
+  mirror.remove();
+  const row=parseFloat(getComputedStyle(field).lineHeight);
+  if(edge>paper.clientHeight)paper.scrollTop+=edge-paper.clientHeight;
+  if(edge<row)paper.scrollTop+=edge-row
+ })
+});
+redrawMarks();
+function show(v){
+ stash();reference=null;
+ if(view==='history')listY=list.scrollTop;
+ view=v;
+ const box=v==='home'||v==='drafts',edit=v==='reply'||v==='new',pair=v==='reply';
+ $('inbox').hidden=!box;$('letter').hidden=box||v==='history';$('archive').hidden=v!=='history';
+ $('historyLink').hidden=!(v==='home'||v==='read'&&!fromList);$('top').hidden=pair;$('switch').hidden=pair;
+ $('home').setAttribute('aria-current',String(v==='home'||v==='read'||v==='history'));
+ $('drafts').setAttribute('aria-current',String(v==='drafts'));
+ $('new').setAttribute('aria-current',String(v==='new'));
+ if(v==='history'){renderIndex()}else if(box){
+  const found=drafts[last];
+  $('headline').hidden=v==='home';
+  $('headline').textContent=v==='home'?'':found?'未完稿':'暂无草稿';
+  $('open').classList.toggle('mail',v==='home');
+  $('open').querySelector('span').textContent=v==='home'?'拆信':found?'继续写':'写信'
+ }else{
+  $('letter').className=pair?'pair':edit?'alone':'solo';
+  document.querySelector('.original').hidden=v==='new';document.querySelector('.response').hidden=!edit;
+  if(v==='read'||pair)readHeader();
+  if(edit){
+   $('title').textContent=pair?'回信':'写信';
+   $('replyAnchor').hidden=!pair;
+   $('replyAnchor').textContent=pair?dayLabel(selected)+'的来信':'';
+   restore(v)
+  }
+ }
+ redrawMarks();
+ if(!reduce.matches&&!opening)(v==='history'?$('archive'):box?$('inbox'):$('letter')).animate([{opacity:.05},{opacity:1}],{duration:360,easing:'ease-out'})
+}
+$('switch').onclick=()=>{quiet=!quiet;document.body.classList.toggle('quiet',quiet);$('switch').setAttribute('aria-checked',String(quiet));redrawMarks()};
+$('home').onclick=()=>view==='home'?historyPage():show('home');
+$('return').onclick=()=>fromList?historyPage():show('home');
+$('save').onclick=()=>show(view==='reply'?'read':'home');
+$('open').onclick=()=>view==='home'?beginOpening():resumeDraft();
+$('new').onclick=()=>show('new');$('drafts').onclick=()=>show('drafts');
+$('reply').onclick=()=>show('reply');
+$('intro').onclick=finish;$('logo').onclick=()=>start(true);
+addEventListener('keydown',e=>{
+ if(e.isComposing||e.keyCode===229)return;
+ if(view==='reply'&&!$('lookup').hidden&&e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.code==='KeyR'){
+  e.preventDefault();if(!e.repeat)toggleReference();return
+ }
+ if(opening){if(e.key==='Escape'||e.code==='Space'||e.key==='Enter'){e.preventDefault();endOpening()}return}
+ if(active){if(e.key==='Escape'||e.code==='Space'){e.preventDefault();finish()}return}
+ else if(e.key==='Escape'&&!e.repeat){
+  if(reference){e.preventDefault();toggleReference()}
+  else if(view==='read'&&fromList)historyPage();
+  else show(view==='reply'?'read':'home')
+ }
+});
+addEventListener('resize',resize);start();
+</script>
+</html>

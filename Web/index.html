@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tegami</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="stylesheet" href="mail.css">
+<style>
+@font-face{font-family:Yozai;src:url("Yozai-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+:root{
+ --paper:#fdfcf9;--ink:#242625;--shade:#203339;
+ --pad:clamp(26px,3.1vw,80px);--hand:Yozai,"Kaiti SC","STKaiti",serif;
+ --label:clamp(17px,1.25vw,26px);--size:clamp(21px,1.73vw,34px);
+ --row:clamp(40px,min(3.5vw,6.15vh),68px);
+ --faint:rgba(39,56,55,.19)
+}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.5 var(--hand);margin:0;overflow:hidden}
+button,input,textarea{color:inherit;background:none;border:none;padding:0;font:inherit;min-width:0}
+button{cursor:pointer;min-height:42px;transition:opacity .16s,transform .16s}
+button:hover{opacity:.67}button:active{transform:scale(.97)}button:focus-visible{outline:1px dotted currentColor;outline-offset:5px}
+[hidden]{display:none!important}
+#intro,main,section{position:absolute;inset:0}
+#intro{z-index:2;width:100%;height:100%;cursor:pointer;min-height:0;transition:none}
+#intro:active{transform:none}#intro:hover{opacity:1}
+#film{width:100%;height:100%;display:block}
+main{opacity:0}
+header{position:absolute;inset:0 var(--pad) auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:1}
+header button{pointer-events:auto}
+#logo{width:clamp(83px,6.6vw,147px);min-height:0;line-height:0;margin-top:var(--pad)}
+#kana{display:block;width:100%;height:auto}
+/* Bookmark tabs hang from the top edge. */
+nav{display:flex;flex-direction:row-reverse;gap:clamp(8px,1.2vw,30px);margin-right:-8px}
+nav button{
+ position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;
+ width:clamp(44px,3.22vw,70px);font-size:var(--label);padding:calc(var(--pad) - 5px) 0 1.24em;
+ gap:.5em;transition:color .22s,transform .18s
+}
+nav button span{writing-mode:vertical-rl;letter-spacing:.18em;line-height:1.22;text-orientation:upright}
+nav button:before{content:"";position:absolute;inset:-6px 0 0;z-index:-1;background:#eae8de;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - .54em),0 100%);transform:translateY(-110%);transition:transform .32s cubic-bezier(.21,.7,.28,1)}
+nav button:hover{opacity:1}
+nav button:is(:hover,:focus-visible,[aria-current=true]):before{transform:translateY(0)}
+nav button[aria-current=true]{color:var(--paper)}
+nav button[aria-current=true]:before{background:var(--shade)}
+.icon{width:1.45em;height:1.45em;display:block;pointer-events:none}
+#inbox{display:grid;place-items:center}
+#headline{font:400 clamp(26px,2vw,42px) var(--hand);letter-spacing:.06em}
+#open{position:absolute;top:calc(50% + 56px);left:50%;translate:-50% 0}
+#open.mail{top:50%;translate:-50% -45%;display:flex;flex-direction:column;gap:clamp(14px,2.7vh,35px);font-size:var(--label);letter-spacing:.28em}
+#open.mail:hover{opacity:1}
+#open.mail>span{padding-left:.28em}
+#open.mail .arrow,#open:not(.mail) canvas{display:none}
+#envelope{width:clamp(205px,min(22vw,37vh),489px);height:auto;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+#open.mail:is(:hover,:focus-visible)>canvas{transform:translateY(-6px) rotate(-2deg)}
+#open.mail:active>canvas{transform:translateY(0)}
+.do,.back{display:inline-flex;align-items:center;justify-content:center;gap:.54em;letter-spacing:.12em;font-size:var(--label);white-space:nowrap}
+.arrow{position:relative;display:block;width:28px;height:1px;background:currentColor}
+.arrow:after{content:'';position:absolute;right:0;top:0;height:1px;width:8px;transform:rotate(36deg);transform-origin:right;background:currentColor}
+#switch{position:absolute;bottom:calc(var(--pad) - 7px);left:var(--pad);display:flex;align-items:center;gap:13px;font-size:clamp(16px,1.1vw,22px);letter-spacing:.1em}
+#switch i{border:1px solid #b8bbb8;border-radius:22px;width:49px;height:21px;display:flex;align-items:center}
+#switch i:before{content:'';width:9px;height:9px;border-radius:50%;background:var(--ink);margin-left:5px;transition:transform .24s}
+#switch[aria-checked=true] i:before{transform:translateX(27px)}
+body.quiet header{display:none}
+#letter{display:flex;align-items:stretch;justify-content:center}
+#letter:is(.solo,.alone) .side{width:min(57vw,840px);padding:clamp(92px,15vh,182px) 0 clamp(68px,10vh,124px)}
+#letter.pair .original{background:var(--shade);color:#f4f5ef;--faint:#ffffff38}
+#letter.pair .response{background:var(--paper)}
+.side{padding:clamp(30px,6.4vh,96px) clamp(36px,5.25vw,150px);width:50%;display:flex;flex-direction:column;min-width:0;min-height:0}
+.side h2{display:flex;align-items:center;gap:.43em;font:400 clamp(29px,2.24vw,50px)/1.3 var(--hand);letter-spacing:.11em;margin:0 0 clamp(18px,3.5vh,54px)}
+.side footer{display:flex;align-items:center;justify-content:space-between;gap:1.15em;margin-top:clamp(16px,3vh,40px);min-height:44px;font-size:var(--label)}
+.thread{display:flex;align-items:center;gap:.7em;flex:1;color:inherit;opacity:.56}
+.thread:before,.thread:after{content:'';flex:1;height:1px;background:currentColor;opacity:.46}
+.thread .icon{width:1.62em;height:1.62em}
+.pair .original .thread:after,.response .thread .icon,.response .thread:after{display:none}
+.side footer button{position:relative}
+.side footer .icon{width:1.6em;height:1.6em;transition:transform .28s}
+.side footer .do:hover .icon{transform:translateY(-2px) rotate(-9deg)}
+.side footer .back:hover .icon{transform:rotate(-6deg)}
+#local{font-size:clamp(15px,1.03vw,21px);color:#6e726e;letter-spacing:.05em;white-space:nowrap}
+#sample,#paper{width:100%;flex:1;min-height:0;resize:none;outline:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--faint) transparent}
+#sample,#paper textarea,#paper input{font:400 var(--size)/var(--row) var(--hand);letter-spacing:.04em;caret-color:currentColor}
+#sample::placeholder{color:currentColor;opacity:.6}
+#sample:focus::placeholder{opacity:.24}
+/* Each field starts on a whole line. Only the sheet scrolls. */
+#paper{overflow-anchor:none;display:flex;flex-direction:column;scroll-padding-block:var(--row);padding-right:5px}
+#paper textarea,#paper input{
+ display:block;flex-shrink:0;width:100%;resize:none;overflow:hidden;outline:0;border-radius:0;
+ background:linear-gradient(to top,var(--faint) 1px,transparent 1px) 0 0/100% var(--row) repeat-y;
+ height:var(--row);box-sizing:border-box;appearance:none
+}
+#paper textarea:focus,#paper input:focus{--faint:rgba(43,64,66,.33)}
+#paper textarea::placeholder,#paper input::placeholder{color:#6a736d;opacity:.9;font-size:.86em}
+#paper textarea:focus::placeholder,#paper input:focus::placeholder{opacity:.63}
+#paper #opening,#paper #draft,#paper #wish{text-indent:2.08em}
+#paper #signature,#paper #date{text-align:right;padding-right:.3em}
+#paper textarea{white-space:pre-wrap;overflow-wrap:anywhere}
+#paper #draft{min-height:calc(var(--row) * 3)}
+@supports (height:round(nearest,10px,1px)){
+ :root{--row:round(nearest,clamp(40px,min(3.5vw,6.15vh),68px),1px)}
+}
+@media(max-height:660px){
+ :root{--row:36px;--size:20px}
+ .side{padding:20px 4vw}
+ .side h2{font-size:26px;margin-bottom:12px}.side footer{margin-top:12px}
+ #letter:is(.solo,.alone) .side{padding-block:72px 42px}
+ nav button{padding-top:16px}
+}
+@media(max-width:990px){.side{padding-inline:4vw}#letter:is(.solo,.alone) .side{width:60vw}}
+@media(max-width:760px){
+ :root{--row:36px;--label:16px;--size:20px}
+ nav{gap:3px}nav button{width:40px;padding-top:18px}
+ #letter.pair .side{width:100%;padding:18px 7vw}
+ #letter.pair{flex-direction:column}.pair .original{height:33%}.pair .response{height:67%}
+ .side h2{font-size:24px;margin-bottom:10px}
+ .side footer{margin-top:9px;gap:10px;min-height:42px}
+ .thread{gap:6px}
+ #letter:is(.solo,.alone) .side{width:86%;padding-block:130px 70px}
+ #local{font-size:14px}
+}
+#historyLink{z-index:1;position:absolute;bottom:calc(var(--pad) - 7px);right:var(--pad);font-size:clamp(16px,1.1vw,22px);gap:.65em;letter-spacing:.07em}
+#historyLink .icon{width:1.58em;height:1.58em}
+#historyLink:hover .icon{transform:rotate(-6deg)}
+#archive{width:min(57vw,840px);margin:auto;display:flex;flex-direction:column;padding:clamp(98px,15vh,182px) 0 clamp(84px,11vh,145px)}
+#archive h2{align-items:baseline;gap:.65em;white-space:nowrap;margin:0}
+#total{font-size:.55em;letter-spacing:.02em;color:#69736e}
+.indexHead,.readHead,.pager,#filters{display:flex;align-items:center}
+.indexHead{gap:.8em;justify-content:space-between;border-bottom:1px solid var(--faint);padding-bottom:1.3em;flex-wrap:wrap}
+#filters{gap:1.15em;font-size:var(--label)}
+#filters button{letter-spacing:.06em;color:#707671;position:relative}
+#filters button[aria-pressed=true]{color:var(--ink)}
+#filters button[aria-pressed=true]:after{content:"";height:3px;border-top:1.5px solid currentColor;border-radius:50%;position:absolute;bottom:3px;left:0;right:0;transform:rotate(-3deg)}
+#register{position:relative;flex:1;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--faint) transparent;min-height:0;overscroll-behavior:contain}
+#register h3{font:400 var(--label) var(--hand);letter-spacing:.05em;color:#67726d;margin:1.55em 0 .35em}
+.entry{width:100%;display:flex;gap:clamp(12px,1.7vw,32px);align-items:center;text-align:left;border-bottom:1px solid #293b3919;padding:0 .55em;min-height:clamp(58px,7.5vh,86px);font-size:var(--label)}
+.entry:focus-visible{outline-offset:-3px}
+.entry time{min-width:2.35em}
+.entry .icon{width:1.25em;height:1.25em}
+.entry .kind{font-size:1.12em;letter-spacing:.08em}
+.entry .position{color:#6b736e;letter-spacing:.04em;font-size:.94em}
+.entry .post{margin-left:auto;color:#59645e;font-size:.86em;white-space:nowrap}
+.entry .arrow{width:1.2em}
+.entry:hover,.entry:focus-visible{background:#293b3907;opacity:1}
+#archive footer{margin-top:1.1em}
+@media(max-width:990px) and (min-width:761px){#archive{width:62%;padding-top:max(147px,17vh)}.readHead{margin-top:24px}.pair .readHead{margin-top:0}}
+#archive footer small{font-size:clamp(14px,1vw,19px);color:#727971;letter-spacing:.06em}
+.readHead{margin-bottom:clamp(18px,3.5vh,54px);gap:.9em;flex-wrap:wrap}
+.readHead h2{margin:0}
+#stamp,.pager{font-size:clamp(15px,1.04vw,22px);letter-spacing:.03em}
+#stamp{opacity:.7}
+.pager{margin-left:auto;gap:1em}
+.pager button:disabled{opacity:.28;cursor:default}
+.pager button{min-height:36px}
+#turn{z-index:3;position:fixed;inset:0;width:100%;height:100%;touch-action:manipulation}
+#turn canvas{display:block;width:100%;height:100%}
+#turn:active,#turn:hover{opacity:1;transform:none}
+#inbox.inFlight #envelope{visibility:hidden}
+@media(max-height:660px){#archive{padding-block:70px 56px}.indexHead{padding-bottom:6px}.readHead{margin-bottom:10px}}
+@media(max-width:1100px){.entry .position{display:none}}
+@media(max-width:760px){
+ #archive{width:86%;padding-block:128px 68px}
+ #filters{font-size:15px;gap:10px}
+ .indexHead{padding-bottom:8px}.indexHead h2{font-size:22px}
+ .readHead{gap:5px 12px;margin-bottom:9px}
+ .pager{gap:12px;font-size:14px}
+ .readHead #stamp{font-size:13px}
+ .entry{gap:10px;padding:0 3px}
+ .entry .post{font-size:13px}
+ .entry .arrow{display:none}
+ #archive footer small{font-size:13px}
+}
+
+/* Keep the reply heading and sheet stationary while leafing back. */
+#replyAnchor{font-size:clamp(15px,1.04vw,22px);letter-spacing:.03em;color:#636e69}
+#lookup .resumeHint{display:none}
+#lookup .icon{width:1.36em;height:1.36em}
+#sample[readonly]:focus::placeholder{opacity:.6}
+@media(max-width:760px){
+ #replyAnchor{font-size:14px}
+ #lookup .resumeHint{display:inline;font-size:.9em;letter-spacing:.04em}
+ .pair .original footer{gap:8px;letter-spacing:0}
+ .pair .original footer button{gap:.38em;letter-spacing:.05em}
+}
+@media(max-width:760px) and (max-height:580px){
+ #letter.pair .side{padding-block:6px}
+ .pair .readHead,.pair .response h2{margin-bottom:3px}
+ .pair .side footer{margin-top:2px;min-height:36px}
+ .pair .side footer button{min-height:36px}
+ .pair .original{height:40%}.pair .response{height:60%}
+}
+@media(max-width:360px){
+ .pair .original footer .thread .icon{display:none}
+ .pair .original footer button{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main id="ui" inert>
+<header id="top"><button id="logo" title="重播手写动画" aria-label="てがみ，重播手写动画"><canvas id="kana" width="300" height="101" lang="ja">てがみ</canvas></button><nav aria-label="通信">
+<button id="home" aria-current="true"><canvas class="icon" data-icon="envelope" aria-hidden="true"></canvas><span>信箱</span></button>
+<button id="new"><canvas class="icon" data-icon="pen" aria-hidden="true"></canvas><span>写信</span></button>
+</nav></header>
+<section id="inbox"><article id="welcome" hidden>
+<canvas id="station" width="330" height="222" aria-hidden="true"></canvas>
+<h1 id="headline">登记一处通信地址</h1>
+<p id="notice"></p>
+<p id="disclosure">笔友是 AI 模拟的虚构人物。未寄草稿仅存本机。<br>寄出的信及相关经历会发给模型服务，可能产生费用。</p>
+<div id="onboard"><button id="configure">打开模型配置</button><button id="enroll" class="ink">登记地址</button></div>
+</article>
+<button id="open" class="do mail"><canvas id="envelope" width="330" height="222" aria-hidden="true"></canvas><span>拆信</span><i class="arrow"></i></button></section>
+<button id="historyLink" class="do" aria-label="全部信件"><canvas class="icon" data-icon="archive" aria-hidden="true"></canvas>全部信件</button>
+<section id="archive" class="side" hidden aria-label="全部信件">
+ <div class="indexHead">
+  <h2>全部信件 <small id="total"></small></h2>
+  <div id="filters" role="group" aria-label="筛选信件"><button data-filter="all">全部</button><button data-filter="in">收到</button><button data-filter="out">寄出</button></div>
+ </div>
+ <div id="register"></div>
+ <footer><button id="latest" class="back"><canvas class="icon" data-icon="envelope" aria-hidden="true"></canvas>最新来信</button><i class="thread" aria-hidden="true"><canvas class="icon" data-icon="twig"></canvas></i><small>寄信地当地时间</small></footer>
+</section>
+<section id="letter" hidden>
+<article class="side original">
+<div class="readHead"><h2 id="letterKind">来信</h2><time id="stamp" aria-live="polite" aria-atomic="true"></time>
+<div id="pager" class="pager"><button id="older">‹ 上一封</button><button id="newer">下一封 ›</button></div></div>
+<textarea aria-label="信件正文" id="sample" readonly spellcheck="false"></textarea>
+<footer>
+<button class="back" id="return"><canvas class="icon" data-icon="envelope" aria-hidden="true"></canvas><span id="returnLabel">信箱</span></button>
+<i class="thread" aria-hidden="true"><canvas class="icon" data-icon="twig"></canvas></i>
+<button id="lookup" class="do" aria-controls="letterKind stamp sample" hidden><canvas class="icon" data-icon="drafts" aria-hidden="true"></canvas><span id="lookupLabel">上次寄出</span><span id="backLabel" hidden>回到原信<span class="resumeHint">，继续写</span></span></button>
+<button id="reply" class="do"><canvas class="icon" data-icon="pen" aria-hidden="true"></canvas>回信</button>
+</footer>
+</article>
+<article class="side response"><h2><span id="title">回信</span><small id="replyAnchor" hidden></small></h2>
+<div id="paper" role="group" aria-label="横线信纸">
+<input id="greeting" placeholder="称呼：" aria-label="称呼" autocomplete="off">
+<textarea id="opening" rows="1" placeholder="问候语" aria-label="问候语" spellcheck="false"></textarea>
+<textarea id="draft" rows="1" placeholder="正文" aria-label="正文" spellcheck="false"></textarea>
+<textarea id="wish" rows="1" placeholder="祝语" aria-label="祝语" spellcheck="false"></textarea>
+<input id="signature" placeholder="署名" aria-label="署名" autocomplete="off">
+<input id="date" placeholder="年　月　日" aria-label="日期" autocomplete="off">
+</div>
+<footer><small id="local">本机草稿</small><button id="discard">丢弃</button><i class="thread" aria-hidden="true"></i>
+<button class="do" id="save"><canvas class="icon" data-icon="fold" aria-hidden="true"></canvas>收起</button><button id="seal" class="ink">封信</button></footer>
+</article>
+</section>
+<button id="switch" role="switch" aria-checked="false">专注<i></i></button>
+<button id="account" hidden></button><button id="outgoing" hidden></button>
+<button id="issue" hidden></button>
+</main>
+<dialog id="chooser"><h2>写信</h2><div id="sheets"></div><footer><button data-close>返回</button><button id="fresh" class="ink">另取信纸</button></footer></dialog>
+<dialog id="sealed"><canvas width="330" height="222" id="packet"></canvas><h2>信已封好</h2>
+<p>寄出时才会盖上邮戳。</p><footer><button id="unseal">拆开修改</button><button id="putAway">收起</button><button id="post" class="ink">寄出</button></footer></dialog>
+<dialog id="confirm"><h2>丢弃这封草稿？</h2><p>丢弃后不能恢复。</p><footer><button data-close>继续写</button><button id="remove" class="ink">丢弃</button></footer></dialog>
+<dialog id="settings"><h2>本机信箱</h2><p id="usage"></p><p id="problem"></p><p>信件保存在这台 Mac。模型服务可能收到寄出的原文和相关经历。完全退出后暂停处理。</p><button id="folder">显示信箱文件夹</button>
+<footer><button data-close>返回</button><button id="editConfig">模型配置</button><button id="retry" class="ink">重新载入</button></footer></dialog>
+<button role="alert" id="error" hidden></button>
+<button id="turn" hidden aria-label="跳过拆信动画"><canvas id="turnCanvas"></canvas></button>
+<button id="intro" aria-label="跳过手写动画"><canvas id="film"></canvas></button>
+<script src="ink.js"></script><script src="mail.js"></script><script src="paper.js"></script>
+</html>

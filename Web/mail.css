@@ -1,0 +1,33 @@
+:root{color-scheme:light}
+button:disabled{opacity:.35;cursor:default}
+button.ink{background:#203339;color:#fdfcf9;letter-spacing:.12em;padding:.42em 1.22em;border-radius:4px}
+#welcome{text-align:center;width:min(540px,63vw);font-size:19px;line-height:1.8}
+#station,#packet{width:156px;height:auto;transform:rotate(-5deg)}
+#welcome h1{font-size:30px;font-weight:400;margin:12px 0}
+#welcome p{margin:8px auto;color:#425650;white-space:pre-line}
+#welcome #disclosure{font-size:16px;line-height:1.8;max-width:405px;color:#626c69;margin:18px auto}
+#onboard{display:flex;gap:32px;justify-content:center;margin-top:26px}
+#configure,#folder{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
+#account,#outgoing,#issue{position:absolute;left:50%;translate:-50% 0;color:#526860;font-size:16px;letter-spacing:.06em}
+#account{bottom:calc(var(--pad) - 7px)}
+#outgoing{bottom:calc(var(--pad) + 38px)}
+#issue{top:var(--pad);color:#964834;max-width:52vw}
+#error{position:fixed;bottom:12px;background:#803f31;color:white;padding:4px 20px;left:50%;translate:-50% 0;z-index:5}
+dialog{background:#fdfcf9;border:1px solid #d3d7ce;color:inherit;padding:36px 42px;min-width:410px;width:min(500px,70vw);font:18px/1.7 var(--hand);box-shadow:0 8px 50px #20333917}
+dialog::backdrop{background:#20333945;backdrop-filter:blur(4px)}
+dialog h2{margin:0;font-size:26px;font-weight:400;letter-spacing:.09em}
+dialog p{color:#59645e;white-space:pre-line}
+dialog footer{display:flex;align-items:center;gap:1.5em;margin-top:24px}
+dialog footer button:first-child{margin-right:auto}
+#sealed{text-align:center}
+#problem,#discard{color:#914f40}
+#sheets{max-height:49vh;overflow:auto}
+#sheets button{display:block;text-align:left;width:100%;padding:14px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #233e3924}
+#sample{white-space:pre-wrap;overflow-wrap:anywhere}
+#letter .response footer{gap:.9em}
+#letter .response footer .do{gap:.24em}
+#letter .response footer #discard{font-size:15px}
+#letter .response footer #local{font-size:14px}
+#letter .response footer .thread{min-width:0}
+@media(max-width:975px){#letter.pair .response footer{gap:.5em}#letter.pair #save .icon{display:none}}
+@media(max-height:660px){#station{width:112px}#account,#historyLink,#switch{bottom:9px!important}#issue{top:6px}}
