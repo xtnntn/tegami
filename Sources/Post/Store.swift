@@ -49,6 +49,7 @@ struct Draft: Codable {
   var direction: String = "none"
   var scroll: Double = 0
   var text: String { values.filter { !$0.isEmpty }.joined(separator: "\n") }
+  var lineCounts: [Int] { values.map { $0.isEmpty ? 0 : $0.components(separatedBy: "\n").count } }
   var empty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 struct Mail: Codable {
@@ -59,6 +60,9 @@ struct Mail: Codable {
   var text: String
   var reply: Int?
   func status(_ now: Tick) -> String {
+    Self.status(at: now, sent: sent, due: due)
+  }
+  static func status(at now: Tick, sent: Tick, due: Tick) -> String {
     now >= due ? "已送达" : now < sent + 300 ? "已寄出" : "运输中"
   }
 }
@@ -82,6 +86,9 @@ final class Store {
         text TEXT NOT NULL, reply INTEGER REFERENCES mail(id))
       """)
     try run("CREATE INDEX IF NOT EXISTS transit ON mail(received,due)")
+    // Preserve the six field boundaries for display without altering the original or copying its text.
+    try run(
+      "CREATE TABLE IF NOT EXISTS mail_layout (id INTEGER PRIMARY KEY REFERENCES mail(id), lines TEXT NOT NULL)")
     try run(
       """
       CREATE TABLE IF NOT EXISTS history (
@@ -203,6 +210,7 @@ final class Store {
       try insert(
         d.text, received: false, at: t, delay: delay,
         reply: key.hasPrefix("reply") ? Int(key.dropFirst(5)) : nil)
+      try run("INSERT INTO mail_layout VALUES (?,?)", [lastID, json(d.lineCounts)])
       try discard(key)
     }
   }

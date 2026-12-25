@@ -8,10 +8,19 @@ struct Command: Decodable {
 }
 struct Visible: Encodable {
   var id: Int, received: Bool, stamp: String, unread: Bool, status: String, text: String
+  var lines: [Int]?
 }
 struct Page: Encodable {
   var address: String?, configured: Bool, issue: String, letters: [Visible], drafts: [Draft]
   var used: Int, limit: Int, tokens: Int, missing: Int
+}
+
+// Only postal metadata. Opening the status menu never loads letters, drafts or the pen pal's life.
+public struct MailboxOverview {
+  public let registered: Bool, canWrite: Bool
+  public let unread: Int, incomingStamp: String?
+  public let sentStamp: String?, sentStatus: String?
+  public let newDrafts: Int, replyDrafts: Int
 }
 
 @MainActor public final class Mailbox {
@@ -52,16 +61,50 @@ struct Page: Encodable {
       "SELECT 1 FROM mail WHERE received=1 AND due<=? AND opened IS NULL LIMIT 1", [now()]
     ).isEmpty
   }
+  public func overview() throws -> MailboxOverview {
+    let t = now()
+    let incoming = try db.run(
+      """
+      SELECT COUNT(*)-COUNT(opened), COUNT(opened),
+        (SELECT stamp FROM mail WHERE received=1 AND due<=?
+         ORDER BY opened IS NULL DESC,due DESC,id DESC LIMIT 1)
+      FROM mail WHERE received=1 AND due<=?
+      """, [t, t])[0]
+    let counts = try db.run(
+      """
+      SELECT EXISTS(SELECT 1 FROM state),
+        COUNT(CASE WHEN key LIKE 'new-%' THEN 1 END),
+        COUNT(CASE WHEN key LIKE 'reply%' THEN 1 END) FROM drafts
+      """)[0]
+    let sent = try db.run(
+      "SELECT stamp,sent,due FROM mail WHERE received=0 AND sent<=? ORDER BY sent DESC,id DESC LIMIT 1",
+      [t]
+    ).first
+    var status: String?
+    if let sent, let posted = Double(sent[1]), let due = Double(sent[2]) {
+      status = Mail.status(at: t, sent: posted, due: due)
+    }
+    return MailboxOverview(
+      registered: counts[0] == "1", canWrite: incoming[1] != "0",
+      unread: Int(incoming[0]) ?? 0, incomingStamp: incoming[2].isEmpty ? nil : incoming[2],
+      sentStamp: sent?.first, sentStatus: status,
+      newDrafts: Int(counts[1]) ?? 0, replyDrafts: Int(counts[2]) ?? 0)
+  }
   func page() throws -> Page {
     let w = try db.world()
     let t = now()
     let visible = try db.letters(
       "received=0 OR due<=? ORDER BY CASE WHEN received=1 THEN due ELSE sent END DESC,id DESC", [t])
+    var layout = [Int: [Int]]()
+    for row in try db.run("SELECT id,lines FROM mail_layout") {
+      if let id = Int(row[0]) { layout[id] = try? decode([Int].self, row[1]) }
+    }
     let letters = visible.map { m in
       let unopened = m.received && m.opened == nil
       return Visible(
         id: m.id, received: m.received, stamp: m.stamp, unread: unopened,
-        status: m.received ? "" : m.status(t), text: unopened ? "" : m.text)
+        status: m.received ? "" : m.status(t), text: unopened ? "" : m.text,
+        lines: m.received ? nil : layout[m.id])
     }
     let totals = try db.run(
       "SELECT COUNT(*),SUM(input+output),COUNT(*)-COUNT(input+output) FROM calls WHERE day=?",

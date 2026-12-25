@@ -102,6 +102,7 @@ func sheet(_ text: String, _ sealed: Bool = true) -> Draft {
     } catch Problem.storage {}
     try check(
       try db.letters().count == 1 && db.drafts().count == 2, "transaction rolls back both writes")
+    try check(try db.run("SELECT id FROM mail_layout").isEmpty, "no layout after failed post")
     try db.run("DROP TRIGGER stopPost")
     try db.post(short.key, at: base + 86400, delay: 3600)
     do {
@@ -115,6 +116,55 @@ func sheet(_ text: String, _ sealed: Bool = true) -> Draft {
     try check(
       sent.status(sent.sent) == "已寄出" && sent.status(sent.sent + 600) == "运输中"
         && sent.status(sent.due) == "已送达", "postal states only")
+
+    let paperDB = try storage("paper")
+    var postTime = base
+    let paperEngine = Engine(paperDB, api: Scripted(), settings: mock, now: { postTime })
+    let postal = Mailbox(db: paperDB, engine: paperEngine)
+    try check(try !postal.overview().registered, "status menu before registration")
+    try paperDB.save(world())
+    try paperDB.insert("一封仍在路上的来信", received: true, at: base, delay: 3600)
+    let waiting = try postal.overview()
+    try check(
+      waiting.registered && waiting.unread == 0 && !waiting.canWrite
+        && waiting.incomingStamp == nil,
+      "status menu hides incoming travel and first-letter timing")
+    postTime += 3600
+    let arrived = try postal.overview()
+    try check(
+      try arrived.unread == 1 && !arrived.canWrite && arrived.incomingStamp == local(base)
+        && paperDB.letters()[0].opened == nil, "opening menu never opens mail")
+    _ = try postal.message(#"{"op":"read","id":1}"#)
+    var reply = sheet("一\n\n二\n三。")
+    reply.key = "reply1"
+    reply.values[0] = "你好，"
+    reply.values[4] = "我"
+    try paperDB.save(reply, at: postTime)
+    try paperDB.save(long, at: postTime)
+    let draftSummary = try postal.overview()
+    try check(
+      draftSummary.canWrite && draftSummary.unread == 0 && draftSummary.newDrafts == 1
+        && draftSummary.replyDrafts == 1,
+      "menu separates new and reply drafts including sealed ones")
+    try paperDB.post(reply.key, at: postTime, delay: 4500)
+    let posted = try postal.page().letters[0]
+    try check(
+      posted.text == "你好，\n一\n\n二\n三。\n我" && posted.lines == [1, 0, 4, 0, 1, 0],
+      "preserve raw body, blank lines and skipped fields separately")
+    try check(
+      try postal.page().letters[1].lines == nil && postal.overview().replyDrafts == 0,
+      "incoming has no layout, posting clears only the selected draft")
+    for (offset, status) in [(299, "已寄出"), (300, "运输中"), (4499, "运输中"), (4500, "已送达")] {
+      postTime = base + 3600 + Double(offset)
+      let menu = try postal.overview()
+      try check(
+        try menu.sentStatus == status && menu.sentStamp == posted.stamp
+          && postal.page().letters[0].status == status, "menu matches window at +\(offset) seconds")
+    }
+    try paperDB.run("UPDATE mail SET opened=? WHERE received=0", [postTime])
+    try check(
+      try postal.overview().sentStatus == "已送达" && !postal.snapshot().contains("opened"),
+      "menu never reports the recipient's opening")
     let cats = try storage("cats")
     var clock = base
     let ai = Scripted()

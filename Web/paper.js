@@ -1,3 +1,31 @@
+// The saved text stays verbatim. Only new outgoing mail has reliable field boundaries.
+function displayText({text,lines}){
+ const rows=text.split('\n');
+ const valid=lines?.length===fields.length&&lines.every(n=>Number.isInteger(n)&&n>=0)
+  &&lines.reduce((a,b)=>a+b,0)===rows.length;
+ sample.classList.toggle('typeset',!!valid);
+ if(!valid){sample.textContent=text;return}
+ const content=document.createDocumentFragment();
+ let i=0;
+ lines.forEach((count,field)=>{
+  for(let j=0;j<count;j++){
+   const row=document.createElement('span');
+   if(field>0)row.className=field<4?'paragraph':'signoff';
+   if(i)content.append('\n');
+   row.textContent=rows[i++];
+   if(!row.textContent)row.append(document.createElement('br'));
+   content.append(row)
+  }
+ });
+ sample.replaceChildren(content)
+}
+sample.addEventListener('keydown',e=>{
+ if((e.metaKey||e.ctrlKey)&&e.key==='a'&&sample.firstChild){
+  e.preventDefault();
+  const a=sample.firstElementChild||sample,b=sample.lastElementChild||sample;
+  getSelection().setBaseAndExtent(a,0,b,b.childNodes.length)
+ }
+});
 function restore(v){
  const saved=drafts[draftKey(v)];
  current=saved?.current??0;
@@ -41,6 +69,13 @@ fields.forEach((field,i)=>{
  });
  field.addEventListener('input',()=>{
   if(field.tagName!=='TEXTAREA')return;
+  // WebKit's incremental textarea layout can drop each-line on earlier paragraphs.
+  // Reflow before measuring, without touching the value, IME, selection or undo stack.
+  if(field.value.includes('\n')){
+   field.style.textIndent='0';
+   void field.offsetHeight;
+   field.style.removeProperty('text-indent')
+  }
   fitLines();
   // Follow the insertion point without pulling the whole sheet to its end.
   const pre=field.value.slice(0,field.selectionEnd);

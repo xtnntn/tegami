@@ -141,12 +141,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     button?.toolTip = "Tegami 信箱"
     button?.setAccessibilityLabel("Tegami 信箱")
     let menu = NSMenu(title: "Tegami")
-    menu.addItem(withTitle: "打开信箱", action: #selector(present), keyEquivalent: "").target = self
-    menu.addItem(withTitle: "收起到菜单栏", action: #selector(tuckAway), keyEquivalent: "").target = self
-    menu.addItem(.separator())
-    menu.addItem(
-      withTitle: "退出 Tegami", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""
-    ).target = NSApp
+    menu.delegate = self
     statusItem.menu = menu
   }
 

@@ -8,7 +8,7 @@ ok(incoming().unread,'unread');
 ok(!$('open').hidden,'cannot open');
 $('open').click();
 await wait(2100);
-ok(view==='read'&&sample.value.length>15&&sample.readOnly,'read only letter');
+ok(view==='read'&&sample.textContent.length>15&&!sample.isContentEditable,'read only letter');
 $('reply').click();
 $('draft').focus();
 $('draft').value='回信草稿，不可以变成新的信。';

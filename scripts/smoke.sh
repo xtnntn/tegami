@@ -9,7 +9,7 @@ umask 077
 echo 'DEEPSEEK_API_KEY=offline-fixture' > "$dir/.env"
 scenario(){
  cp "Tests/$1.js" "$dir/scenario.js"
- dist/debug/Tegami.app/Contents/MacOS/Tegami
+ TEGAMI_SCENARIO="$1" dist/debug/Tegami.app/Contents/MacOS/Tegami
  mv "$dir/screen.png" "$dir/$1.png"
 }
 scenario setup
@@ -24,6 +24,19 @@ SQL
 scenario inbox
 scenario reopen
 scenario archive
+scenario writing
+scenario dispatch
+sqlite3 "$dir/post.sqlite" <<'SQL'
+UPDATE mail SET sent=unixepoch()-8000,due=unixepoch()-6000,stamp='2026-12-25 09:11' WHERE id=4;
+UPDATE mail SET sent=unixepoch()-600,due=unixepoch()+3500,stamp='2026-12-25 11:50' WHERE id=5;
+INSERT INTO mail(received,stamp,sent,due,opened,text) VALUES
+(1,'2026-12-25 11:35',unixepoch()-5100,unixepoch()-30,NULL,'未拆的正文不应出现在菜单里。');
+SQL
+scenario transit
+sqlite3 "$dir/post.sqlite" "UPDATE mail SET due=unixepoch()-1 WHERE id=5;"
+scenario delivered
+[[ $(sqlite3 "$dir/post.sqlite" 'select count(*) from mail where received=1 and opened is null;') == 1 ]]
+[[ $(sqlite3 "$dir/post.sqlite" 'select count(*) from mail_layout;') == 2 ]]
 [[ $(sqlite3 "$dir/post.sqlite" 'select count(*) from calls;') == 0 ]]
 [[ $(sqlite3 "$dir/post.sqlite" 'select count(*) from drafts;') == 2 ]]
 echo "PASS WebKit, dock, reopen and persistence · offline"

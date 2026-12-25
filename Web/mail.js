@@ -9,6 +9,41 @@ const draftKey=()=>key;
 const visibleLetters=()=>letters.filter(l=>filter==='all'||l.received===(filter==='in'));
 const previousSent=()=>letters.slice(letters.indexOf(selected)+1).find(l=>!l.received);
 const incoming=()=>letters.find(l=>l.unread)||letters.find(l=>l.received);
+const outgoing=()=>letters.find(l=>!l.received);
+function postalMark(node,status){
+ if(node.dataset.state===status)return;
+ node.dataset.state=status;
+ node.textContent=status;
+ const icon={未拆:'sealed',草稿:'drafts',已寄出:'envelope',运输中:'travelling',已送达:'delivered'}[status];
+ if(icon){
+  const c=document.createElement('canvas');
+  c.className='icon';c.dataset.icon=icon;c.setAttribute('aria-hidden','true');node.prepend(c)
+ }
+}
+function updateDelivery(){
+ const item=reference||selected;
+ $('delivery').hidden=item.received;
+ postalMark($('delivery'),item.status)
+}
+function pauseRoute(){
+ $('outgoing').classList.toggle('paused',document.hidden||!!opening||active)
+}
+function showRoute(item){
+ const route=$('outgoing');
+ route.hidden=!item;
+ if(!item)return;
+ const letter=route.querySelector('.traveller');
+ // Finish the current drift from its visible position while the outer group lands.
+ const landing=route.dataset.state==='运输中'&&item.status==='已送达'&&!reduce.matches;
+ const transform=landing?getComputedStyle(letter).transform:'none';
+ route.dataset.state=item.status;
+ if(transform!=='none')letter.animate([{transform},{transform:'none'}],{duration:340,easing:'ease-out'});
+ if($('postStatus').textContent!==item.status)$('postStatus').textContent=item.status;
+ route.title='查看寄件　'+item.stamp;
+ route.setAttribute('aria-label','查看最近寄件，'+item.stamp+'，'+item.status);
+ pauseRoute()
+}
+document.addEventListener('visibilitychange',pauseRoute);
 function failure(e){
  $('error').textContent=String(e.message||e);
  $('error').hidden=false;
@@ -37,7 +72,7 @@ function update(data){
  $('issue').textContent=data.issue;
  if(view==='home')homePage();
  if(view==='history'){listY=list.scrollTop;renderIndex()}
- if(view==='read'&&!selected.received)$('stamp').textContent=selected.stamp+' · '+selected.status;
+ if(view==='read'||view==='reply')updateDelivery();
  redrawMarks()
 }
 async function change(op,params={}){
@@ -46,16 +81,24 @@ async function change(op,params={}){
  return data
 }
 function homePage(){
- const item=incoming(),out=letters.find(l=>!l.received);
+ const item=incoming(),out=outgoing();
  $('welcome').hidden=!!item;
  $('open').hidden=!item;
- $('open').querySelector('span').textContent=item?.unread?'拆信':'重读来信';
+ if(item){
+  const unread=letters.filter(l=>l.unread).length;
+  $('open').querySelector('span').textContent=item.unread?(unread>1?'拆信 · '+unread+' 封未拆':'拆信'):'重读来信';
+  $('postdate').textContent='日本寄出　'+item.month+' 月 '+item.day+' 日 '+item.stamp.slice(11);
+  $('postdate').dateTime=item.stamp.replace(' ','T');
+  $('postdate').title='日本当地时间　'+item.stamp;
+  $('envelope').dataset.stamp=item.stamp;
+  $('envelope').dataset.unread=String(item.unread)
+ }
  $('historyLink').hidden=!page.address;
  $('issue').hidden=!page.issue;
  $('account').hidden=!page.address;
  $('account').textContent='通信地址　〒 '+page.address;
- $('outgoing').hidden=!out;
- $('outgoing').textContent=out?'最近寄件　'+out.status+'　›':'';
+ $('inbox').classList.toggle('hasPost',!!out);
+ showRoute(out);
  $('onboard').hidden=$('disclosure').hidden=!!page.address;
  $('headline').textContent=page.address?'你的通信地址已经登记在邮局。':'登记一处通信地址';
  $('notice').textContent=page.address?'或许，有人会给你写信。':page.configured?'配置已就绪。登记后，邮局会为你分配一个信箱。':'先打开模型配置，填好 DEEPSEEK_API_KEY 并保存。';
@@ -81,11 +124,14 @@ function renderIndex(){
   const row=document.createElement('button');row.className='entry';row.dataset.id=item.id;
   const status=item.received?(item.unread?'未拆':drafts['reply'+item.id]?'草稿':''):item.status;
   row.innerHTML='<time></time><canvas class="icon" aria-hidden="true"></canvas><span class="kind"></span><span class="position"></span><span class="post"></span><i class="arrow"></i>';
-  row.children[0].textContent=item.day+' 日';
+  const hour=document.createElement('span');
+  hour.className='hour';hour.textContent=item.stamp.slice(11);
+  row.children[0].append(item.day+' 日',hour);
+  row.children[0].dateTime=item.stamp.replace(' ','T');
   row.children[1].dataset.icon=item.received?'envelope':'pen';
   row.children[2].textContent=item.kind;
   row.children[3].textContent='第 '+item.number+' 封';
-  row.children[4].textContent=status;
+  postalMark(row.children[4],status);
   row.onclick=()=>readLetter(item,true);list.append(row)
  }
  list.scrollTop=listY
@@ -105,9 +151,11 @@ function readHeader(){
  $('backLabel').hidden=!reference;
  $('lookup').title=reference?'回到原信，继续写（Esc）':'查阅上次寄出（Alt + R）';
  $('letterKind').textContent=item.kind;
- $('stamp').textContent=item.stamp+(item.received?'':' · '+item.status);
- $('stamp').title='寄信地当地时间';
- sample.value=item.text;
+ $('stamp').textContent=item.stamp;
+ $('stamp').dateTime=item.stamp.replace(' ','T');
+ $('stamp').title=item.received?'日本当地时间':'寄信地当地时间';
+ updateDelivery();
+ displayText(item);
  sample.scrollTop=item.scroll;
  $('reply').hidden=!item.received||view==='reply';
  $('pager').hidden=view==='reply'||!fromList;
@@ -159,7 +207,7 @@ function show(v){
  const home=v==='home',edit=editing(),pair=v==='reply';
  $('inbox').hidden=!home;$('letter').hidden=home||v==='history';$('archive').hidden=v!=='history';
  $('historyLink').hidden=!(home||v==='read'&&!fromList);$('top').hidden=edit;$('switch').hidden=edit||!page.address;
- for(const id of ['account','issue','outgoing'])$(id).hidden=!home;
+ for(const id of ['account','issue'])$(id).hidden=!home;
  $('home').setAttribute('aria-current',String(!edit));
  if(v==='history')renderIndex();
  else if(home)homePage();
@@ -225,6 +273,13 @@ async function commit(op){
   const next=op==='discard'&&view==='reply'?'read':'home';
   key='';dirty=false;sealed=false;
   update(data);show(next)
+  if(op==='post'&&!reduce.matches){
+   document.querySelector('.traveller').animate([
+    {transform:'translate(-32px,11px) scale(.3)',opacity:0},
+    {transform:'translate(-12px,-5px) rotate(-12deg)',opacity:1,offset:.55},
+    {transform:'none',opacity:1}
+   ],{duration:740,easing:'cubic-bezier(.25,1,.5,1)'})
+  }
  }finally{busy=false}
 }
 for(const b of $('filters').children)b.onclick=()=>{
@@ -234,7 +289,7 @@ for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest
 $('switch').onclick=()=>{const q=document.body.classList.toggle('quiet');$('switch').setAttribute('aria-checked',String(q));redrawMarks()};
 $('home').onclick=()=>view==='home'?historyPage():show('home');
 $('historyLink').onclick=historyPage;
-$('outgoing').onclick=()=>readLetter(letters.find(l=>!l.received),false);
+$('outgoing').onclick=()=>readLetter(outgoing(),false);
 $('latest').onclick=()=>show('home');
 $('return').onclick=()=>editing()?leave(fromList?'history':'home'):fromList?historyPage():show('home');
 $('lookup').onclick=toggleReference;
@@ -277,3 +332,18 @@ addEventListener('keydown',e=>{
 });
 addEventListener('resize',resize);
 change('state').then(()=>{show('home');start()}).catch(e=>{finish();failure(e)});
+
+// An explicit shortcut can leave the current paper only after its save succeeds.
+// The regular “打开信箱” action just brings the window back, with selection intact.
+window.menuAction=async destination=>{
+ if(opening||finishing||busy||!page.address)return;
+ if(destination==='write'&&$('new').hidden)return;
+ if(active)finish();
+ if(destination==='history'){filter='all';listY=0;fromList=false}
+ if(editing()){
+  await leave(destination==='history'?'history':'home');
+  if(editing())return
+ }else if(destination==='history')historyPage();
+ document.querySelector('dialog[open]')?.close();
+ if(destination==='write')choose()
+};

@@ -97,12 +97,12 @@ function render(ms){
  ctx.restore()
 }
 function finish(){
- cancelAnimationFrame(job);active=false;$('intro').hidden=true;$('ui').style.opacity=1;$('ui').inert=false
+ cancelAnimationFrame(job);active=false;$('intro').hidden=true;$('ui').style.opacity=1;$('ui').inert=false;pauseRoute()
 }
 function start(manual=false){
  cancelAnimationFrame(job);
  if(!manual&&reduce.matches)return finish();
- $('ui').inert=true;$('intro').hidden=false;active=true;now=0;resize();
+ $('ui').inert=true;$('intro').hidden=false;active=true;pauseRoute();now=0;resize();
  let epoch;
  function step(t){epoch??=t;if(t-epoch>=duration)return finish();render(t-epoch);job=requestAnimationFrame(step)}
  job=requestAnimationFrame(step)
@@ -131,6 +131,13 @@ function drawIcon(icon){
  switch(icon.dataset.icon){
   case 'envelope':
    line('M3 9Q18 8.5 33 9L33 27Q18 27.6 3 27Z M3 9L16 19Q18 20.6 20 19L33 9 M3 27L14 17.7 M33 27L22 17.7');break;
+  case 'sealed':
+   line('M5 10H31V27H5Z M5 10L18 20 31 10 M5 27L14 17 M31 27L22 17');
+   line('M21 19A3 3 0 1 1 15 19A3 3 0 1 1 21 19',true);break;
+  case 'travelling':
+   line('M2 16H8M5 21H8M10 13L31 9 34 23 13 27Z M10 13L22 19 31 9 M13 27L20 18M34 23L25 17');break;
+  case 'delivered':
+   line('M6 12Q6 6 17 6T28 12L28 25L6 25Z M11 13H23 M14 17H20 M17 25V31 M12 31H22');break;
   case 'archive':
    line('M3 10L32 10L32 16L3 16Z M6 16L6 29L29 29L29 16 M14 21H21 M7 6H28');break;
   case 'drafts':
@@ -144,8 +151,27 @@ function drawIcon(icon){
    break
  }
 }
+// The date belongs to the envelope. Fade the ink as the flap lifts.
+function cancellation(p,mark){
+ p.save();p.translate(231,78);p.rotate(-.16);
+ p.strokeStyle=p.fillStyle=mark.unread==='true'?'#ac4734':'#60746d';
+ p.lineWidth=1.45;
+ p.stroke(new Path2D('M-35 0a35 34.7 0 1 0 70 0a35 34.7 0 1 0-70 0 M-30-10h60M-30 10h60'));
+ p.lineWidth=.95;
+ p.stroke(new Path2D('M-31.5 0a31.5 31.7 0 1 0 63 0a31.5 31.7 0 1 0-63 0 M-18 19l10-6 9 6 7-4 10 6 M-9 23Q0 22 9 23'));
+ p.lineWidth=1.65;
+ p.stroke(new Path2D('M-7-23H7M-7-19H7M0-19V-13'));
+ for(const y of [-6,0,6]){
+  p.save();p.translate(-90,y);
+  p.stroke(new Path2D('M0 1Q9-4 19 0T38 0Q47-4 54-1'));
+  p.restore()
+ }
+ p.font='12px Yozai, monospace';p.textAlign='center';
+ p.fillText(mark.stamp.slice(2,10).replaceAll('-','.'),0,4.5,52);
+ p.restore()
+}
 // The mailbox and the first frame share the same outline, angle and seal.
-function stationery(p,t=0){
+function stationery(p,t=0,mark){
  const lift=ease(t/.27),unseal=ease(t/.135),pull=ease((t-.22)/.41),expand=ease((t-.58)/.42);
  const hinge=Math.cos(lift*Math.PI);
  p.lineCap=p.lineJoin='round';p.lineWidth=1.35;
@@ -193,7 +219,9 @@ function stationery(p,t=0){
   trace(flap,ivory);p.restore()
  }
  if(unseal<1){
-  p.globalAlpha*=1-unseal;p.translate(165,142-17*unseal);p.rotate(.34*unseal);p.translate(-165,-142);
+  p.globalAlpha*=1-unseal;
+  if(mark?.stamp)cancellation(p,mark);
+  p.translate(165,142-17*unseal);p.rotate(.34*unseal);p.translate(-165,-142);
   trace('M177 142A12 12 0 1 0 153 142A12 12 0 1 0 177 142',ivory,ink,1.05);
   trace('M158 151 Q165 143 171 133 M165 142 Q166 135 162 134 Q160 138 165 142 M163 145 Q168 140 172 143 Q170 147 163 145',ink,ink,1.02)
  }
@@ -204,7 +232,7 @@ function stationery(p,t=0){
 }
 function drawEnvelope(){
  const p=fitDrawing($('envelope'),330,222);if(!p)return;
- p.translate(165,122);p.rotate(-.045);p.translate(-165,-122);stationery(p)
+ p.translate(165,122);p.rotate(-.045);p.translate(-165,-122);stationery(p,0,$('envelope').dataset)
 }
 let opening=null;
 const openDuration=1720;
@@ -215,7 +243,8 @@ function beginOpening(){
  const angle=Math.atan2(matrix.b,matrix.a);
  const layer=$('turnCanvas'),d=Math.min(2,devicePixelRatio||1);
  layer.width=innerWidth*d;layer.height=innerHeight*d;
- opening={x:r.x+r.width/2,y:r.y+r.height/2,s,angle,d,raf:0};
+ opening={x:r.x+r.width/2,y:r.y+r.height/2,s,angle,d,raf:0,mark:{...el.dataset}};
+ pauseRoute();
  $('turn').hidden=false;$('inbox').classList.add('inFlight');$('ui').inert=true;
  $('turn').focus({preventScroll:true});
  openingFrame(0);
@@ -237,7 +266,7 @@ function openingFrame(t){
  p.save();p.translate(mix(x,innerWidth/2,align),mix(y,innerHeight/2,align));
  p.rotate(angle*(1-align));p.scale(s,s);p.translate(0,11);
  p.rotate(-.045*(1-align));p.translate(-165,-122);
- stationery(p,t);p.restore();
+ stationery(p,t,opening.mark);p.restore();
  $('inbox').style.opacity=1-ease(t/.18);
  if(t>=.68&&!opening.reading){
   opening.reading=true;readLetter(openingItem,false)
@@ -253,7 +282,7 @@ function endOpening(){
  const visible=opening.reading;cancelAnimationFrame(opening.raf);opening=null;
  $('turn').hidden=true;$('inbox').classList.remove('inFlight');$('inbox').style.opacity='';
  $('letter').style.opacity='';$('letter').style.transform='';
- $('ui').inert=false;if(!visible)readLetter(openingItem,false)
+ $('ui').inert=false;pauseRoute();if(!visible)readLetter(openingItem,false)
 }
 $('turn').onclick=endOpening;
 addEventListener('resize',endOpening)

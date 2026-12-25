@@ -45,10 +45,10 @@ nav button[aria-current=true]:before{background:var(--shade)}
 #inbox{display:grid;place-items:center}
 #headline{font:400 clamp(26px,2vw,42px) var(--hand);letter-spacing:.06em}
 #open{position:absolute;top:calc(50% + 56px);left:50%;translate:-50% 0}
-#open.mail{top:50%;translate:-50% -45%;display:flex;flex-direction:column;gap:clamp(14px,2.7vh,35px);font-size:var(--label);letter-spacing:.28em}
+#open.mail{top:49%;translate:-50% -50%;display:flex;flex-direction:column;gap:clamp(10px,1.8vh,28px);font-size:var(--label);letter-spacing:.22em}
+#inbox.hasPost #open.mail{top:41%}
 #open.mail:hover{opacity:1}
-#open.mail>span{padding-left:.28em}
-#open.mail .arrow,#open:not(.mail) canvas{display:none}
+#open.mail>span{padding-left:.22em}
 #envelope{width:clamp(205px,min(22vw,37vh),489px);height:auto;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 #open.mail:is(:hover,:focus-visible)>canvas{transform:translateY(-6px) rotate(-2deg)}
 #open.mail:active>canvas{transform:translateY(0)}
@@ -78,8 +78,6 @@ body.quiet header{display:none}
 #local{font-size:clamp(15px,1.03vw,21px);color:#6e726e;letter-spacing:.05em;white-space:nowrap}
 #sample,#paper{width:100%;flex:1;min-height:0;resize:none;outline:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--faint) transparent}
 #sample,#paper textarea,#paper input{font:400 var(--size)/var(--row) var(--hand);letter-spacing:.04em;caret-color:currentColor}
-#sample::placeholder{color:currentColor;opacity:.6}
-#sample:focus::placeholder{opacity:.24}
 /* Each field starts on a whole line. Only the sheet scrolls. */
 #paper{overflow-anchor:none;display:flex;flex-direction:column;scroll-padding-block:var(--row);padding-right:5px}
 #paper textarea,#paper input{
@@ -90,7 +88,8 @@ body.quiet header{display:none}
 #paper textarea:focus,#paper input:focus{--faint:rgba(43,64,66,.33)}
 #paper textarea::placeholder,#paper input::placeholder{color:#6a736d;opacity:.9;font-size:.86em}
 #paper textarea:focus::placeholder,#paper input:focus::placeholder{opacity:.63}
-#paper #opening,#paper #draft,#paper #wish{text-indent:2.08em}
+/* Indent hard breaks by two characters, including the .04em letter spacing. */
+#paper #opening,#paper #draft,#paper #wish{text-indent:2.08em;text-indent:2.08em each-line}
 #paper #signature,#paper #date{text-align:right;padding-right:.3em}
 #paper textarea{white-space:pre-wrap;overflow-wrap:anywhere}
 #paper #draft{min-height:calc(var(--row) * 3)}
@@ -172,7 +171,6 @@ body.quiet header{display:none}
 #replyAnchor{font-size:clamp(15px,1.04vw,22px);letter-spacing:.03em;color:#636e69}
 #lookup .resumeHint{display:none}
 #lookup .icon{width:1.36em;height:1.36em}
-#sample[readonly]:focus::placeholder{opacity:.6}
 @media(max-width:760px){
  #replyAnchor{font-size:14px}
  #lookup .resumeHint{display:inline;font-size:.9em;letter-spacing:.04em}
@@ -204,7 +202,41 @@ body.quiet header{display:none}
 <p id="disclosure">笔友是 AI 模拟的虚构人物。未寄草稿仅存本机。<br>寄出的信及相关经历会发给模型服务，可能产生费用。</p>
 <div id="onboard"><button id="configure">打开模型配置</button><button id="enroll" class="ink">登记地址</button></div>
 </article>
-<button id="open" class="do mail"><canvas id="envelope" width="330" height="222" aria-hidden="true"></canvas><span>拆信</span><i class="arrow"></i></button></section>
+<button id="open" class="do mail"><canvas id="envelope" width="330" height="222" aria-hidden="true"></canvas><span>拆信</span><time id="postdate"></time></button>
+<button id="outgoing" hidden>
+ <svg class="route" viewBox="0 0 332 78" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+  <!-- A few hills beyond the post road. Only the envelope changes position. -->
+  <g class="hills">
+   <path d="M17 57Q39 55 60 46T96 39Q109 38 122 45T151 54M51 56Q64 50 76 51T99 49Q114 44 129 47M172 51Q185 49 198 41T218 35Q230 36 234 40T249 44L271 40Q284 40 299 53"/>
+   <path d="M195 51Q216 42 233 47L249 52M73 42Q84 32 96 34M202 39Q214 30 220 31"/>
+   <path d="M54 59Q94 57 117 60T162 60M181 60Q192 58 217 59T271 59M127 64Q141 63 152 64M210 63L224 63"/>
+  </g>
+  <g class="village">
+   <path d="M4 62Q27 61 54 62M11 57l-2-4m5 4v-7m3 7 2-3M60 61l-2-3m5 3 1-5"/>
+   <path d="M51 59V34m-5 4 10-.5m-8-2v3m6-3v3M54 38Q72 48 92 44M92 57V42m-3 2 6-.3M93 45Q114 52 125 51"/>
+   <path d="M221 58l6-13 6 13zM227 58v4M231 54l6-17 7 20h-11M237 57v4M301 59l7-19 7 19zM308 60v3M313 54l5-10 6 14h-9"/>
+   <path d="M263 45l12-13 18 .7 10 13-19-.4-9-13M265 44v17h35V46m-16 0v15M271 61V50h6v11m12-11.5h6v6h-6zM285 32v-5h4v5M245 63q34-2 81 0"/>
+   <path d="M252 60l-2-4m6 4 1-4M296 23q4-4 8-3t7-4M103 22q5 0 7 4 1-4 6-6M88 15q4 0 6 3 1-3 5-4"/>
+  </g>
+  <!-- The round collection box on the left and a letter box by the gate. -->
+  <g class="boxes">
+   <path d="M24 33Q24 25 34 25Q44 25 44 33L43 34V59H25V34Z" fill="var(--paper)"/>
+   <path d="M24 33h20M24 60h20M29 37h10m-8 6h6m-6 3h6m-3 0v5"/>
+   <path d="M255 61V49m-7-8q1-4 7-4t7 4v8h-14z" fill="var(--paper)"/>
+   <path d="M251 42h8"/>
+  </g>
+  <g class="letterPosition">
+   <g class="traveller">
+    <g class="breeze"><path d="M-36-3q7 1 16 0M-29 2h6M-24 6h5"/></g>
+    <path d="M-15-9Q-2-9.4 15-9L15 9Q2 9.4-15 9Z" fill="var(--paper)"/>
+    <path d="M-15-9L0 2 15-9M-15 9l11-10M15 9L4-1"/>
+    <circle r="1.8" cy="1.6" fill="var(--seal)" stroke="none"/>
+   </g>
+  </g>
+ </svg>
+ <span class="outLabel">最近寄件<span id="postStatus" aria-live="polite"></span><i class="arrow" aria-hidden="true"></i></span>
+</button>
+</section>
 <button id="historyLink" class="do" aria-label="全部信件"><canvas class="icon" data-icon="archive" aria-hidden="true"></canvas>全部信件</button>
 <section id="archive" class="side" hidden aria-label="全部信件">
  <div class="indexHead">
@@ -216,9 +248,9 @@ body.quiet header{display:none}
 </section>
 <section id="letter" hidden>
 <article class="side original">
-<div class="readHead"><h2 id="letterKind">来信</h2><time id="stamp" aria-live="polite" aria-atomic="true"></time>
+<div class="readHead"><h2 id="letterKind">来信</h2><time id="stamp"></time><span id="delivery" class="post" aria-live="polite" hidden></span>
 <div id="pager" class="pager"><button id="older">‹ 上一封</button><button id="newer">下一封 ›</button></div></div>
-<textarea aria-label="信件正文" id="sample" readonly spellcheck="false"></textarea>
+<div aria-label="信件正文" id="sample" role="document" tabindex="0"></div>
 <footer>
 <button class="back" id="return"><canvas class="icon" data-icon="envelope" aria-hidden="true"></canvas><span id="returnLabel">信箱</span></button>
 <i class="thread" aria-hidden="true"><canvas class="icon" data-icon="twig"></canvas></i>
@@ -240,7 +272,7 @@ body.quiet header{display:none}
 </article>
 </section>
 <button id="switch" role="switch" aria-checked="false">专注<i></i></button>
-<button id="account" hidden></button><button id="outgoing" hidden></button>
+<button id="account" hidden></button>
 <button id="issue" hidden></button>
 </main>
 <dialog id="chooser"><h2>写信</h2><div id="sheets"></div><footer><button data-close>返回</button><button id="fresh" class="ink">另取信纸</button></footer></dialog>

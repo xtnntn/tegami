@@ -1,4 +1,4 @@
-:root{color-scheme:light}
+:root{color-scheme:light;--seal:#af4e39}
 button:disabled{opacity:.35;cursor:default}
 button.ink{background:#203339;color:#fdfcf9;letter-spacing:.12em;padding:.42em 1.22em;border-radius:4px}
 #welcome{text-align:center;width:min(540px,63vw);font-size:19px;line-height:1.8}
@@ -10,7 +10,49 @@ button.ink{background:#203339;color:#fdfcf9;letter-spacing:.12em;padding:.42em 1
 #configure,#folder{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
 #account,#outgoing,#issue{position:absolute;left:50%;translate:-50% 0;color:#526860;font-size:16px;letter-spacing:.06em}
 #account{bottom:calc(var(--pad) - 7px)}
-#outgoing{bottom:calc(var(--pad) + 38px)}
+#postdate{font-size:clamp(14px,1vw,20px);color:#656f69;letter-spacing:.07em;margin-top:-.55em}
+#outgoing{top:75%;translate:-50% -50%;display:grid;justify-items:center;gap:4px;font-size:clamp(16px,1.12vw,21px)}
+.route{width:clamp(252px,min(29vw,43vh),420px);display:block;stroke-width:1.15}
+.hills{opacity:.43;stroke-width:.95}
+.village{opacity:.84}
+.boxes{color:var(--seal);stroke-width:1.35}
+.letterPosition{transform:translate(69px,20px) rotate(-8deg);color:var(--shade);transition:transform .9s cubic-bezier(.25,1,.5,1),opacity .28s}
+[data-state="运输中"] .letterPosition{transform:translate(163px,28px)}
+[data-state="已送达"] .letterPosition{transform:translate(255px,42px) scale(.16);opacity:0;transition-duration:.8s,.2s;transition-delay:0s,.55s}
+.breeze{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ #outgoing[data-state="运输中"] .traveller{animation:drift 7.6s ease-in-out infinite}
+ #outgoing[data-state="运输中"] .breeze{animation:wind 3.8s ease-in-out infinite}
+ #outgoing.paused .traveller,#outgoing.paused .breeze{animation-play-state:paused!important}
+}
+@keyframes drift{
+ 0%,100%{transform:translate(0,0) rotate(0)}
+ 26%{transform:translate(14px,-6px) rotate(4deg)}
+ 52%{transform:translate(2px,0) rotate(-4deg)}
+ 78%{transform:translate(-12px,-3px) rotate(-8deg)}
+}
+@keyframes wind{
+ 0%,78%,100%{opacity:0;transform:translate(2px,0)}
+ 32%{opacity:.62;transform:translate(-2px,0)}
+ 77%{opacity:0;transform:translate(-10px,1px)}
+}
+.outLabel{display:flex;align-items:center;gap:.88em;white-space:nowrap}
+.outLabel .arrow{width:1.07em;transition:transform .18s ease-out}
+#postStatus{color:#263f3d}
+#outgoing:is(:hover,:focus-visible){opacity:1;color:#203339}
+#outgoing:is(:hover,:focus-visible) .arrow{transform:translateX(4px)}
+#delivery{font-size:clamp(15px,1.04vw,22px);color:#516960}
+.pair #delivery{color:#e1e8df}
+.post{display:inline-flex;align-items:center;gap:.36em;white-space:nowrap}
+.post .icon{width:1.45em;height:1.45em}
+#register .post[data-state="未拆"]{color:var(--seal)}
+#register .post[data-state="运输中"]{color:#254f49}
+#register .entry time{display:grid;grid-template-columns:3em 2.75em;align-items:baseline}
+#register .entry .hour{font-size:.85em;color:#6b736e;letter-spacing:.03em}
+body.quiet #outgoing,body.quiet #account,body.quiet #postdate{display:none}
+body.quiet #inbox.hasPost #open.mail{top:49%}
+@media(max-height:660px){#outgoing{top:74%}.route{width:236px}}
+@media(max-width:975px){.pair .readHead{column-gap:.5em}.pair #delivery{font-size:14px}}
 #issue{top:var(--pad);color:#964834;max-width:52vw}
 #error{position:fixed;bottom:12px;background:#803f31;color:white;padding:4px 20px;left:50%;translate:-50% 0;z-index:5}
 dialog{background:#fdfcf9;border:1px solid #d3d7ce;color:inherit;padding:36px 42px;min-width:410px;width:min(500px,70vw);font:18px/1.7 var(--hand);box-shadow:0 8px 50px #20333917}
@@ -24,6 +66,11 @@ dialog footer button:first-child{margin-right:auto}
 #sheets{max-height:49vh;overflow:auto}
 #sheets button{display:block;text-align:left;width:100%;padding:14px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #233e3924}
 #sample{white-space:pre-wrap;overflow-wrap:anywhere}
+#sample:focus-visible{outline:1px dotted var(--faint);outline-offset:4px}
+#sample.typeset{white-space:normal}
+#sample.typeset>span{display:block;white-space:pre-wrap;min-height:var(--row)}
+#sample .paragraph{text-indent:2.08em}
+#sample .signoff{text-align:right;padding-right:.3em}
 #letter .response footer{gap:.9em}
 #letter .response footer .do{gap:.24em}
 #letter .response footer #discard{font-size:15px}

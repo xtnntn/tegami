@@ -4,8 +4,8 @@
 <key>CFBundleExecutable</key><string>Tegami</string>
 <key>CFBundleName</key><string>Tegami</string>
 <key>CFBundleIdentifier</key><string>local.tegami.mailbox</string>
-<key>CFBundleVersion</key><string>4</string>
-<key>CFBundleShortVersionString</key><string>0.2.2</string>
+<key>CFBundleVersion</key><string>5</string>
+<key>CFBundleShortVersionString</key><string>0.3.0</string>
 <key>CFBundleIconFile</key><string>Tegami.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
