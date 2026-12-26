@@ -86,8 +86,18 @@ function setPause(value) {
   dirty = true;
   schedule();
 }
+// Use the same threshold for the visual hold and the decision on release.
+const turnThreshold = () => Math.min(64, height * 0.08);
+function sceneAt(raw) {
+  const page = Math.round(raw);
+  const offset = raw - page;
+  const hold = turnThreshold() / height;
+  return page + offset * ease((Math.abs(offset) - hold) / (0.22 - hold));
+}
 function position() {
-  progress = Math.min(5, Math.max(0, scrollY / height));
+  const raw = Math.min(sections.length - 1, Math.max(0, scrollY / height));
+  progress = paused ? raw : sceneAt(raw);
+  const correction = (raw - progress) * height;
   const nearest = Math.round(progress);
   if (live !== nearest) {
     live = nearest;
@@ -113,7 +123,7 @@ function position() {
       return;
     }
     const fade = ease((amount - 0.15) / 0.235);
-    el.style.translate = '0 ' + d * height * 0.39 + 'px';
+    el.style.translate = '0 ' + (correction + d * height * 0.39) + 'px';
     el.style.opacity = 1 - fade;
     el.style.pointerEvents = fade > 0.85 ? 'none' : 'auto';
     el.querySelector('h1,h2').style.translate = '0 ' + -d * height * 0.09 + 'px';
@@ -128,7 +138,7 @@ function position() {
     el.style.pointerEvents = expansion < 0.35 ? 'none' : 'auto';
     const direction = d < 0 ? 1 : -1;
     const rotation = (n === 3 ? -5 : 0) + direction * 22 * (1 - expansion);
-    const shift = paused ? 0 : height * d * 0.77;
+    const shift = paused ? 0 : correction + height * d * 0.77;
     el.style.transform =
       'translate(-50%,-50%) translateY(' +
       shift +
@@ -190,8 +200,54 @@ function position() {
   dirty = true;
   schedule();
 }
+// Let the browser handle the gesture and momentum. Only finish an incomplete
+// turn after input stops. A new gesture always takes control immediately.
+let restingPage = 0;
+let idleTimer, settling = 0, held = false;
+function interrupt() {
+  clearTimeout(idleTimer);
+  cancelAnimationFrame(settling);
+  settling = 0;
+}
+function afterScroll() {
+  clearTimeout(idleTimer);
+  if (!held && !settling && !document.querySelector('dialog[open]')) {
+    idleTimer = setTimeout(settle, 140);
+  }
+}
+function settle() {
+  const start = scrollY;
+  const distance = start - restingPage * height;
+  const threshold = turnThreshold();
+  // Short gestures use the page we started from. Long swipes can span pages.
+  const page = Math.abs(distance) < height
+    ? restingPage + (Math.abs(distance) < threshold ? 0 : Math.sign(distance))
+    : Math.round(start / height);
+  const target = Math.min(sections.length - 1, Math.max(0, page));
+  const end = Math.min(Math.round(target * height), document.documentElement.scrollHeight - innerHeight);
+  const delta = end - start;
+  if (Math.abs(delta) <= 1) {
+    restingPage = target;
+    return;
+  }
+  const duration = paused || Math.abs(delta) <= threshold
+    ? 0 : 190 + 520 * Math.sqrt(Math.abs(delta) / height);
+  const began = performance.now();
+  function finish(now) {
+    const t = duration ? Math.max(0, Math.min(1, (now - began) / duration)) : 1;
+    window.scrollTo({ top: start + delta * ease(t), behavior: 'instant' });
+    if (t < 1) settling = requestAnimationFrame(finish);
+    else {
+      settling = 0;
+      restingPage = target;
+    }
+  }
+  settling = requestAnimationFrame(finish);
+}
 function layout() {
-  height = sections[0].offsetHeight;
+  interrupt();
+  height = sections[0].getBoundingClientRect().height;
+  restingPage = Math.round(scrollY / height);
   ink.resize(compact.matches);
   position();
 }
@@ -233,7 +289,42 @@ addEventListener('pointermove', (e) => {
   schedule();
 });
 addEventListener('resize', layout);
-addEventListener('scroll', position, { passive: true });
+addEventListener('scroll', () => {
+  position();
+  afterScroll();
+}, { passive: true });
+addEventListener('wheel', (e) => {
+  if (!e.deltaY || e.ctrlKey) return;
+  interrupt();
+  afterScroll();
+}, { passive: true });
+function holdScroll() {
+  held = true;
+  interrupt();
+}
+function releaseScroll() {
+  held = false;
+  afterScroll();
+}
+addEventListener('blur', releaseScroll);
+addEventListener('pointerdown', holdScroll, { passive: true });
+addEventListener('pointerup', releaseScroll, { passive: true });
+addEventListener('pointercancel', (e) => {
+  if (e.pointerType !== 'touch') releaseScroll();
+});
+addEventListener('touchend', releaseScroll, { passive: true });
+addEventListener('touchcancel', releaseScroll, { passive: true });
+addEventListener('keydown', (e) => {
+  if (!['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) return;
+  if (e.defaultPrevented || document.querySelector('dialog[open]') || e.target.closest('select')) return;
+  interrupt();
+  if (['ArrowUp', 'ArrowDown'].includes(e.key) && !e.metaKey && !e.altKey && !e.ctrlKey) {
+    e.preventDefault();
+    const index = live + (e.key === 'ArrowDown' ? 1 : -1);
+    sections[index]?.scrollIntoView({ behavior: paused ? 'instant' : 'smooth' });
+  }
+  afterScroll();
+});
 document.addEventListener('visibilitychange', () => {
   visible = !document.hidden;
   if (visible) {
@@ -264,6 +355,7 @@ layout();
 setPause(paused);
 
 function openDialog(dialog, event) {
+  interrupt();
   dialog.showModal();
   if (!paused && event.detail)
     dialog.animate(
@@ -278,6 +370,7 @@ all('dialog').forEach((dialog) => {
   dialog.onclose = () => {
     dirty = true;
     schedule();
+    afterScroll();
   };
   dialog.onclick = (e) => {
     if (e.target === dialog) dialog.close();
