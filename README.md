@@ -7,7 +7,8 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-macOS-arm64.dmg">下载 DMG</a></strong>
+  <strong><a href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-macOS-arm64.dmg">下载 macOS DMG</a></strong>
+  · <strong><a href="docs/windows.md">Windows x64 使用与构建</a></strong>
   · <a href="https://github.com/xtnntn/tegami/releases/tag/v0.3.0">v0.3.0</a>
   · <a href="docs/mac-mvp.md">使用手册</a>
   · <a href="#从源码构建">构建</a>
@@ -21,7 +22,7 @@
 
 这样的小事就够写一封信了。
 
-Tegami 是一款 Mac 写信应用。登记地址后，你会遇见一位虚构的日本笔友。她有自己的工作、家人和作息，按日本时间过日子。相识前一周里发生的某件事，让她想给陌生人写封信。她随手填下的号码，恰好是你的通信地址。
+Tegami 是一款支持 macOS 和 Windows 的写信应用。登记地址后，你会遇见一位虚构的日本笔友。她有自己的工作、家人和作息，按日本时间过日子。相识前一周里发生的某件事，让她想给陌生人写封信。她随手填下的号码，恰好是你的通信地址。
 
 下次打开信箱，还是这位笔友。她可能隔几天又提起那棵树，也可能在你没写信的日子主动来信。你可以当天回信，也可以等到下次路过那座桥。
 
@@ -31,6 +32,10 @@ Tegami 是一款 Mac 写信应用。登记地址后，你会遇见一位虚构�
 </p>
 
 ## 第一次使用
+
+**Windows x64**　完整解压便携版 ZIP，打开 `Tegami\Tegami.exe`。按 Ctrl + 逗号编辑配置，按 Ctrl + S 保存。关闭窗口会收起到系统托盘，按 Ctrl + Q 完全退出。详见 [Windows 使用、备份和构建指南](docs/windows.md)。
+
+**macOS**
 
 1. 打开下载好的 DMG，将左侧的 Tegami 拖到右侧的「**应用程序**」文件夹。推出磁盘映像，再从「应用程序」打开 Tegami。
 2. 按 [DeepSeek 官方指引](https://api-docs.deepseek.com/zh-cn/)申请 API 密钥。在 Tegami 点「**打开模型配置**」或按 <kbd>⌘</kbd> <kbd>,</kbd>，将密钥填到 `DEEPSEEK_API_KEY=` 后，按 <kbd>⌘</kbd> <kbd>S</kbd> 保存原文件。切回信箱，等到出现「配置已就绪」。
@@ -164,6 +169,18 @@ DAILY_CALLS=48
 
 ## 从源码构建
 
+### Windows x64
+
+安装 Node.js 24，在仓库根目录打开 PowerShell。测试使用临时信箱。打包后在 `dist` 获取 Windows ZIP 和 SHA-256 校验文件。
+
+```powershell
+npm.cmd ci
+npm.cmd test
+npm.cmd run build
+```
+
+### macOS
+
 在 Mac 上准备好 Apple Command Line Tools 和 Swift 工具链，克隆仓库后进入 `tegami` 目录。项目使用 Swift Package Manager，界面、字体和图标随应用一起打包。以下命令都在仓库根目录执行。
 
 **从源码启动的正式版和 DMG 版共用个人信箱。** 若只想验证开发环境，请直接运行下方的离线测试。
@@ -190,6 +207,8 @@ v0.3.0 在 Apple Silicon、macOS 27.2.1 上通过了 56 项回归测试和 9 个
 - 在 Apple Silicon Mac 上准备好 `uvx`，运行 `scripts/dmg.sh`。校验完成后，DMG 和 SHA-256 文件会出现在 `dist/`。详见[安装明信片与打包说明](scripts/dmg/README.md)。
 
 ### 代码导览
+
+- [Sources/Windows](Sources/Windows) 用 Electron 管理窗口与系统托盘，在主进程处理 SQLite 存储、通信和模型请求。
 
 - [Sources/Mac](Sources/Mac) 用 AppKit 管理窗口、菜单栏、Dock 和应用生命周期，并连接本地 WebKit 界面。
 - [Web](Web) 负责手写开场、信箱、邮路、信纸与重读。界面通过 [Mailbox](Sources/Post/Mailbox.swift) 读写信箱。

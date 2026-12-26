@@ -52,6 +52,7 @@ function failure(e){
 $('error').onclick=()=>$('error').hidden=true;
 addEventListener('unhandledrejection',e=>failure(e.reason));
 function bridge(msg){
+ if(window.tegami)return window.tegami.post(msg);
  return window.webkit.messageHandlers.post.postMessage(typeof msg==='string'?msg:JSON.stringify(msg)).then(JSON.parse)
 }
 function update(data){
@@ -347,3 +348,4 @@ window.menuAction=async destination=>{
  document.querySelector('dialog[open]')?.close();
  if(destination==='write')choose()
 };
+window.tegami?.listen(update,window.menuAction,failure);

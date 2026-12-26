@@ -7,3 +7,4 @@ dist/
 !.env.example
 *.sqlite*
 *.db*
+node_modules/

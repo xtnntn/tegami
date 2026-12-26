@@ -69,6 +69,8 @@ dialog footer button:first-child{margin-right:auto}
 #sample:focus-visible{outline:1px dotted var(--faint);outline-offset:4px}
 #sample.typeset{white-space:normal}
 #sample.typeset>span{display:block;white-space:pre-wrap;min-height:var(--row)}
+#sample.typeset.literalBreaks{white-space:pre-wrap}
+#sample.typeset.literalBreaks>span{display:inline-block;width:100%;vertical-align:top;box-sizing:border-box}
 #sample .paragraph{text-indent:2.08em}
 #sample .signoff{text-align:right;padding-right:.3em}
 #letter .response footer{gap:.9em}

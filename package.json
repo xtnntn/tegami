@@ -1,0 +1,16 @@
+{
+  "name": "tegami-windows",
+  "version": "0.3.0",
+  "private": true,
+  "engines": { "node": ">=22.16" },
+  "scripts": {
+    "start": "node scripts/windows/stage.mjs && electron .build/windows",
+    "test": "node scripts/windows/stage.mjs && node --test Tests/Windows/*.test.js && electron Tests/Windows/smoke.js",
+    "build": "node scripts/windows/package.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "electron": "45.8.2",
+    "resedit": "3.1.1"
+  }
+}

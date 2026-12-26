@@ -1,3 +1,6 @@
+// Chromium adds a second break to innerText for an empty block containing <br>.
+// Retain the actual newlines between rows on Windows.
+if(window.tegami)sample.classList.add('literalBreaks');
 // The saved text stays verbatim. Only new outgoing mail has reliable field boundaries.
 function displayText({text,lines}){
  const rows=text.split('\n');
@@ -13,7 +16,7 @@ function displayText({text,lines}){
    if(field>0)row.className=field<4?'paragraph':'signoff';
    if(i)content.append('\n');
    row.textContent=rows[i++];
-   if(!row.textContent)row.append(document.createElement('br'));
+   if(!row.textContent&&!window.tegami)row.append(document.createElement('br'));
    content.append(row)
   }
  });
