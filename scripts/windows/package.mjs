@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 import electron from 'electron'
 import { Data, NtExecutable, NtExecutableResource, Resource } from 'resedit'
 import { Resvg } from '@resvg/resvg-js'
+import { installer } from './installer.mjs'
 
 if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Build on Windows x64')
 mkdirSync('.build', { recursive: true })
@@ -41,9 +42,13 @@ writeFileSync(join(dir, 'Tegami.exe'), Buffer.from(exe.generate()))
 mkdirSync('dist', { recursive: true })
 const zip = `Tegami-${version}-Windows-x64.zip`
 execFileSync('tar.exe', ['-a', '-cf', join(temp, zip), '-C', temp, 'Tegami'])
-renameSync(join(temp, zip), join('dist', zip))
-const hash = createHash('sha256').update(readFileSync(join('dist', zip))).digest('hex')
-writeFileSync(join('dist', zip + '.sha256'), hash + '  ' + zip + '\n')
+const packages = [zip]
+if (process.argv.includes('--installer')) packages.push(await installer(temp, version, icons))
+for (const name of packages) {
+  renameSync(join(temp, name), join('dist', name))
+  const hash = createHash('sha256').update(readFileSync(join('dist', name))).digest('hex')
+  writeFileSync(join('dist', name + '.sha256'), hash + '  ' + name + '\n')
+  console.log('dist/' + name, hash)
+}
 if (dirname(temp) === resolve('.build') && basename(temp).startsWith('portable-'))
   rmSync(temp, { recursive: true })
-console.log('dist/' + zip, hash)

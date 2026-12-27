@@ -2,6 +2,11 @@ name: Windows x64
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Attach the tested installer to the existing release for the package version
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -13,29 +18,77 @@ on:
       - 'docs/design/ink/**'
       - '.env.example'
       - 'package*.json'
+      - 'scripts/dmg/coast.png'
       - 'scripts/windows/**'
 
 permissions:
   contents: read
 
 jobs:
-  portable:
-    runs-on: windows-latest
+  build:
+    runs-on: windows-2025
     timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
+      - id: version
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable version' }
+          "version=$v" >> $env:GITHUB_OUTPUT
       - run: npm ci
       - run: npm test
-      - run: npm run build
+      - run: npm run installer
+      - run: ./Tests/Windows/installer.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: Tegami-Windows-x64
           path: |
             dist/*.zip
+            dist/*.exe
             dist/*.sha256
           compression-level: 0
           if-no-files-found: error
+
+  release:
+    needs: build
+    if: >-
+      github.repository == 'xtnntn/tegami' && github.ref == 'refs/heads/main' &&
+      (inputs.publish || contains(github.event.head_commit.message, '[publish-windows]'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Tegami-Windows-x64
+      - name: Add Windows to the existing release without replacing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          file="Tegami-$VERSION-Windows-x64-Setup.exe"
+          sha256sum --check "$file.sha256"
+          gh release view "$tag" --json tagName
+          gh release upload "$tag" "$file" "$file.sha256"
+          url="https://github.com/$GH_REPO/releases/download/$tag/$file"
+          src="https://github.com/$GH_REPO/blob/$GITHUB_SHA"
+          gh release view "$tag" --json body --jq .body > original.md
+          if ! grep -Fq "$url" original.md; then
+            {
+              echo "**[下载 Windows x64 安装包]($url)** · [SHA-256]($url.sha256) · [Windows 指南]($src/docs/windows.md)"
+              echo
+              echo "运行安装向导即可安装到当前用户。安装包未做代码签名。首次打开后按 Ctrl + 逗号配置自己的模型密钥。关闭窗口后程序留在系统托盘，按 Ctrl + Q 完全退出。升级和卸载均保留信箱与密钥。"
+              echo
+              cat original.md
+            } > notes.md
+            gh release edit "$tag" --notes-file notes.md
+          fi

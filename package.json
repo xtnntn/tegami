@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node scripts/windows/stage.mjs && electron .build/windows",
     "test": "node scripts/windows/stage.mjs && node --test Tests/Windows/*.test.js && electron Tests/Windows/smoke.js",
-    "build": "node scripts/windows/package.mjs"
+    "build": "node scripts/windows/package.mjs",
+    "installer": "node scripts/windows/package.mjs --installer"
   },
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",

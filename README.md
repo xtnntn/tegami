@@ -8,12 +8,13 @@
 
 <p align="center">
   <strong><a href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-macOS-arm64.dmg">下载 macOS DMG</a></strong>
-  · <strong><a href="docs/windows.md">Windows x64 使用与构建</a></strong>
+  · <strong><a href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-Windows-x64-Setup.exe">下载 Windows x64 安装包</a></strong>
+  · <a href="https://xtnntn.github.io/tegami/">官网试读</a>
   · <a href="https://github.com/xtnntn/tegami/releases/tag/v0.3.0">v0.3.0</a>
   · <a href="docs/mac-mvp.md">使用手册</a>
   · <a href="#从源码构建">构建</a>
   <br>
-  <sub>Apple Silicon · macOS 13+ · 10.4 MiB · 自备 API 密钥</sub>
+  <sub>macOS 13+（Apple Silicon） · Windows 10 / 11 x64 · 自备 API 密钥</sub>
 </p>
 
 > 上次说的那棵树，我今天又去看了。
@@ -33,7 +34,7 @@ Tegami 是一款支持 macOS 和 Windows 的写信应用。登记地址后，你
 
 ## 第一次使用
 
-**Windows x64**　完整解压便携版 ZIP，打开 `Tegami\Tegami.exe`。按 Ctrl + 逗号编辑配置，按 Ctrl + S 保存。关闭窗口会收起到系统托盘，按 Ctrl + Q 完全退出。详见 [Windows 使用、备份和构建指南](docs/windows.md)。
+**Windows x64**　运行下载的 `Tegami-0.3.0-Windows-x64-Setup.exe`，按中文向导安装，从开始菜单打开。按 Ctrl + 逗号编辑配置，按 Ctrl + S 保存。关闭窗口会收起到系统托盘，按 Ctrl + Q 完全退出。当前安装包未签名。详见 [Windows 使用、校验和备份指南](docs/windows.md)。
 
 **macOS**
 
@@ -171,7 +172,7 @@ DAILY_CALLS=48
 
 ### Windows x64
 
-安装 Node.js 24，在仓库根目录打开 PowerShell。测试使用临时信箱。打包后在 `dist` 获取 Windows ZIP 和 SHA-256 校验文件。
+安装 Node.js 24，在仓库根目录打开 PowerShell。测试使用临时信箱。打包后在 `dist` 获取 Windows ZIP 和 SHA-256 校验文件。另装 Inno Setup 6.7.1 后可运行 `npm.cmd run installer` 生成安装程序。
 
 ```powershell
 npm.cmd ci
