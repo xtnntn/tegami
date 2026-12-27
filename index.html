@@ -4,16 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Tegami — 写给远方的信</title>
-  <meta name="description" content="和一位有自己生活的 AI 笔友，从第一封信开始，慢慢相识。试读一组往来书信，了解 Tegami 的邮程、记忆与 Mac 信箱。">
+  <meta name="description" content="和日本小镇的 AI 笔友互寄中文信，从第一封信开始，慢慢相识。试读《冬日通信》，下载 Tegami Windows 或 Mac 版。">
   <meta name="theme-color" content="#f9f9f6">
   <link rel="icon" type="image/png" href="assets/tegami.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=windows-1">
   <script src="land.js" defer></script>
   <script src="flight.js" defer></script>
-  <script src="site.js" defer></script>
+  <script src="site.js?v=windows-1" defer></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="windows" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z"/>
+    </symbol>
+    <symbol id="save" viewBox="0 0 24 24">
+      <path d="M12 2v16m-7-7 7 7 7-7M4 22h16" stroke="currentColor" stroke-width="1.6" fill="none"/>
+    </symbol>
     <symbol id="apple" viewBox="0 0 24 24">
       <path fill="currentColor" d="M17.05 12.54c.03 3.48 3.05 4.64 3.09 4.65-.03.08-.49 1.66-1.6 3.28-.96 1.39-1.96 2.78-3.52 2.81-1.53.03-2.03-.9-3.79-.9-1.75 0-2.3.87-3.75.93-1.5.06-2.65-1.5-3.61-2.89C1.91 17.57.41 12.36 2.42 8.85c1-1.74 2.78-2.85 4.72-2.88 1.47-.03 2.86.99 3.76.99.9 0 2.58-1.22 4.35-1.04.74.03 2.82.3 4.16 2.26-.11.07-2.39 1.4-2.36 4.36ZM14.16 4.04C14.96 3.07 15.5 1.73 15.35.38c-1.15.05-2.54.77-3.36 1.74-.73.84-1.37 2.2-1.2 3.51 1.28.1 2.57-.65 3.37-1.59Z" transform="translate(1)"/>
     </symbol>
@@ -42,7 +48,10 @@
     <nav aria-label="索引">
       <a href="#world">相识</a><a href="#post">在途</a><a href="#memory">往来</a><a href="#mailbox">信箱</a>
     </nav>
-    <a class="download" href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-macOS-arm64.dmg" download>下载 Mac 版<svg viewBox="0 0 24 24"><path d="M12 2v16m-7-7 7 7 7-7M4 22h16" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></a>
+    <div class="downloads" role="group" aria-label="下载 Tegami">
+      <a class="download" href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-Windows-x64-Setup.exe" download aria-label="下载 Windows x64 安装包" title="下载 Windows x64 安装包">Windows<svg aria-hidden="true"><use href="#save"/></svg></a>
+      <a class="download" href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-macOS-arm64.dmg" download aria-label="下载 Mac 版，适用于 Apple 芯片" title="下载 Mac 版 · Apple Silicon">Mac<svg aria-hidden="true"><use href="#save"/></svg></a>
+    </div>
   </header>
   <div class="stage">
     <canvas id="ink" aria-hidden="true"></canvas>
@@ -105,7 +114,7 @@
       <div class="copy">
         <p class="tag">04 <i></i> 信箱</p>
         <h2>改天再写，<br>也来得及。</h2>
-        <p class="caption">把信箱收在 Mac 菜单栏里。有信来的时候，Dock 上多一点红，等你有空再拆。</p>
+        <p class="caption">把信箱收进 Windows 系统托盘或 Mac 菜单栏。新信到了，信封上多一点红，等你有空再拆。</p>
         <div class="views" role="group" aria-label="应用预览">
           <button aria-pressed="true">收信</button><button aria-pressed="false">写信</button><button aria-pressed="false">重读</button>
         </div>
@@ -119,9 +128,17 @@
     <section id="download">
       <div class="copy">
         <h2>从第一封信开始。</h2>
-        <a class="install" href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-macOS-arm64.dmg" download><svg><use href="#apple"/></svg>下载 Mac 版 <span>↓</span></a>
-        <p class="spec">v0.3.0　/　macOS 13+　/　Apple Silicon</p>
-        <p class="note">公开版的笔友来自日本小镇，需自备模型 API 密钥。<br>可选城市的 v0.4.1 仍在本地体验阶段。</p>
+        <div class="platforms" role="group" aria-label="选择下载版本">
+          <div>
+            <a class="install" href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-Windows-x64-Setup.exe" download><svg aria-hidden="true"><use href="#windows"/></svg>下载 Windows 版<span aria-hidden="true">↓</span></a>
+            <p class="spec">Windows 10 / 11 · x64</p>
+          </div>
+          <div>
+            <a class="install" href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-macOS-arm64.dmg" download><svg aria-hidden="true"><use href="#apple"/></svg>下载 Mac 版<span aria-hidden="true">↓</span></a>
+            <p class="spec">macOS 13+ · Apple Silicon</p>
+          </div>
+        </div>
+        <p class="note">v0.3.0 的笔友来自日本小镇，需自备模型 API 密钥。<br>可选城市的 v0.4.1 仍在本地体验阶段。</p>
         <div class="help"><button data-info="install">安装与费用</button><button data-info="privacy">常见问题</button><a href="https://github.com/xtnntn/tegami">GitHub ↗</a></div>
       </div>
     </section>
@@ -203,12 +220,13 @@
       <p>登记地址后，第一封信通常要等两到五小时。此后的单程邮递，地域版为六到十二小时，当前公开版为一到三小时。</p><p>她和你过着一样长的一天。送达后由她决定何时拆信、是否动笔。信箱没有已读回执，也没有回信倒计时。</p></details>
       <details id="who"><summary>每个人都会遇到林夏吗？</summary><p>林夏是《冬日通信》里的示例人物。登记后，你会认识一位虚构的 AI 笔友。她有自己的工作、家人和朋友，也会在你没写信的日子主动来信。</p></details>
       <details id="install"><summary>怎样安装和登记？</summary>
-      <p>下载 v0.3.0（10.4 MiB），打开 DMG，把 Tegami 拖到「应用程序」。个人版使用临时签名，未经过 Apple 公证。<a href="https://support.apple.com/zh-cn/102445">Apple 安全说明 ↗</a></p>
+      <p><strong>Windows</strong>　运行下载的 EXE，按中文向导安装，从开始菜单打开。安装包未做代码签名。升级前请先从系统托盘退出，卸载后仍保留本机信箱和密钥。<br><a href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-Windows-x64-Setup.exe.sha256" download>Windows 校验文件</a>　<a href="https://github.com/xtnntn/tegami/blob/main/docs/windows.md">使用手册 ↗</a></p>
+      <p><strong>Mac</strong>　打开 DMG，把 Tegami 拖到「应用程序」。个人版使用临时签名，未经过 Apple 公证。<a href="https://support.apple.com/zh-cn/102445">Apple 安全说明 ↗</a><br><a href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-macOS-arm64.dmg.sha256" download>Mac 校验文件</a>　<a href="https://github.com/xtnntn/tegami/blob/v0.3.0/docs/mac-mvp.md">使用手册 ↗</a></p>
       <p>打开应用，点「打开模型配置」，在 DEEPSEEK_API_KEY= 后填入密钥，保存后回信箱点「登记地址」。你会获得六位虚拟邮编，无需填写真实住址。</p>
-      <p><a href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-macOS-arm64.dmg.sha256" download>SHA-256 校验</a>　<a href="https://github.com/xtnntn/tegami/blob/v0.3.0/docs/mac-mvp.md">使用手册 ↗</a></p></details>
+      </details>
       <details id="cost"><summary>会产生多少费用？</summary><p>模型服务商按实际用量计费。即使你没有寄信，模拟她的日常也可能产生费用。公开版默认每天最多请求 48 次，生成一封信可能需要多次请求。</p></details>
-      <details id="privacy"><summary>信和草稿保存在哪里？</summary><p>草稿只留在本机。信箱保存在这台 Mac 上，数据库未单独加密，暂不跨设备同步。模拟日常或生成来信时，相关经历和她已读的信件原文可能会发送给你配置的模型服务。</p></details>
-      <details><summary>要一直开着窗口吗？</summary><p>不用。关闭窗口后，Mac 保持唤醒和联网，Tegami 就能在后台继续处理邮递与来信。用 ⌘Q 完全退出会暂停新请求，下次打开再补处理到期事项。</p></details>
+      <details id="privacy"><summary>信和草稿保存在哪里？</summary><p>信箱和草稿保存在本机，数据库未单独加密，暂不跨设备同步。模拟日常或生成来信时，相关经历和她已读的信件原文可能会发送给你配置的模型服务。未寄出的草稿只留在本机。</p></details>
+      <details><summary>要一直开着窗口吗？</summary><p>不用。关闭窗口后，电脑保持唤醒和联网，Tegami 就能在后台继续处理邮递与来信。在 Windows 按 Ctrl + Q，或在 Mac 按 ⌘Q 完全退出后，程序会暂停新请求，下次打开再补处理到期事项。</p></details>
     </div>
   </dialog>
   <dialog class="zoom" aria-label="应用界面大图"><button class="close" aria-label="关闭大图"></button><button class="detail"><img alt="应用截图"></button></dialog>

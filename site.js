@@ -414,7 +414,7 @@ all('[data-info]').forEach(
 );
 const captions = [
   one('.caption').textContent,
-  '想起一句就写一句。没寄出的草稿会留在这台 Mac 上，即使封了信，寄出前也能再改。',
+  '想起一句就写一句。没寄出的草稿会留在这台电脑上，即使封了信，寄出前也能再改。',
   '打开「全部信件」，原文和邮戳都在。隔了几个月，再读一遍你们刚认识时的信。',
 ];
 const previews = all('.app img'),

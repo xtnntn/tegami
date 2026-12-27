@@ -138,12 +138,30 @@ nav a[aria-current]::before {
   border-radius: 100%;
   background: currentColor;
 }
+.downloads {
+  display: flex;
+  align-items: center;
+  background: var(--ink);
+  border-radius: 99px;
+}
+.downloads::before {
+  content: '';
+  width: 1px;
+  height: 1em;
+  background: #ffffff57;
+  order: 1;
+}
+.download:last-child {
+  order: 2;
+}
 .download,
 .install {
   color: var(--page);
   background: var(--ink);
   border-radius: 99px;
-  padding: 12px 22px;
+  padding: 12px 17px;
+  gap: 8px;
+  white-space: nowrap;
 }
 .download svg {
   width: 16px;
@@ -509,11 +527,25 @@ small {
   text-align: center;
   transform: translate(-50%, -50%);
 }
+.platforms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  max-width: 486px;
+  margin: 0 auto;
+}
 .install {
   background: var(--blue);
+  width: 100%;
   margin: 3.5vh auto 0;
-  padding: 16px 30px;
+  padding: 16px 12px;
   letter-spacing: 0.04em;
+}
+.install svg {
+  flex-shrink: 0;
+}
+.platforms > div + div .install {
+  background: var(--ink);
 }
 .install span {
   margin-left: 11px;
@@ -542,7 +574,10 @@ small {
   summary:hover {
     color: var(--blue);
   }
-  .download:hover,
+  .download:hover {
+    background: var(--blue);
+    color: white;
+  }
   .install:hover {
     background: var(--blue);
     color: white;
@@ -715,6 +750,13 @@ details + details {
   cursor: zoom-out;
 }
 @media (max-width: 1050px) {
+  .download {
+    font-size: 13px;
+    padding: 10px 12px;
+  }
+  nav {
+    gap: 22px;
+  }
   .copy {
     left: 7%;
     width: 41%;
@@ -839,6 +881,11 @@ details + details {
     font-size: 13px;
   }
 }
+@media (max-width: 710px) {
+  nav {
+    display: none;
+  }
+}
 @media (max-width: 760px) and (orientation: portrait), (max-aspect-ratio: 9/10) {
   :root {
     --side: 6vw;
@@ -861,8 +908,8 @@ details + details {
   }
   .download {
     font-size: 12px;
-    padding: 10px 16px;
-    gap: 8px;
+    padding: 10px 12px;
+    gap: 5px;
   }
   .download svg {
     width: 14px;
@@ -1003,9 +1050,24 @@ details + details {
   .help {
     font-size: 12px;
   }
+  .platforms {
+    gap: 9px;
+    max-width: 420px;
+  }
   .install {
-    padding: 13px 22px;
+    padding: 13px 4px;
     font-size: 14px;
+    gap: 6px;
+  }
+  .install svg {
+    width: 16px;
+    height: 16px;
+  }
+  .install span {
+    margin-left: 2px;
+  }
+  .platforms .spec {
+    font-size: clamp(10px, 2.75vw, 12px);
   }
   .bar {
     padding-block: 6px;
@@ -1019,6 +1081,26 @@ details + details {
   .pages p {
     font-size: 16px;
     line-height: 1.9;
+  }
+}
+@media (max-width: 410px) {
+  .install span {
+    display: none;
+  }
+}
+@media (max-width: 375px) {
+  .download {
+    padding-inline: 9px;
+  }
+  .install {
+    font-size: 12px;
+  }
+  .brand {
+    font-size: 19px;
+    gap: 3px;
+  }
+  .brand svg {
+    width: 28px;
   }
 }
 @media (max-width: 760px) and (orientation: portrait) and (max-height: 714px) {
