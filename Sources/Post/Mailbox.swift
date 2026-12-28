@@ -13,6 +13,7 @@ struct Visible: Encodable {
 struct Page: Encodable {
   var address: String?, configured: Bool, issue: String, letters: [Visible], drafts: [Draft]
   var used: Int, limit: Int, tokens: Int, missing: Int
+  var models: ModelOptions
 }
 
 // Only postal metadata. Opening the status menu never loads letters, drafts or the pen pal's life.
@@ -47,8 +48,44 @@ public struct MailboxOverview {
     now = engine.now
     config = URL(fileURLWithPath: "/dev/null")
   }
+  private var revision = UUID()
+  private var models: ModelOptions { ModelOptions(engine.settings, revision: revision) }
+
   public func reload() {
-    engine.settings = Settings((try? String(contentsOf: config, encoding: .utf8)) ?? "")
+    let current = Settings((try? String(contentsOf: config, encoding: .utf8)) ?? "")
+    if current != engine.settings {
+      engine.settings = current
+      revision = UUID()
+    }
+  }
+
+  public func saveConnection(_ raw: String) async throws -> String {
+    let edit = try decode(ModelEdit.self, raw)
+    let file = try String(contentsOf: config, encoding: .utf8)
+    guard edit.revision == revision, Settings(file) == engine.settings else {
+      reload()
+      throw Problem.settingsChanged
+    }
+    let updated = try engine.settings.updating(edit, in: file)
+    if updated == file { return try snapshot() }
+    let settings = Settings(updated)
+    if settings.local { try await gateway.checkLocal(settings, model: settings.model) }
+    try Task.checkCancellation()
+    guard edit.revision == revision, try String(contentsOf: config, encoding: .utf8) == file else {
+      reload()
+      throw Problem.settingsChanged
+    }
+    try updated.write(to: config, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: config.path)
+    engine.settings = settings
+    revision = UUID()
+    try retryIfNeeded()
+    return try snapshot()
+  }
+  private func retryIfNeeded() throws {
+    guard !engine.busy, var w = try db.world(), w.retry > 0, w.job?.attempt != 4 else { return }
+    w.retry = 0
+    try db.save(w)
   }
   public func tick() async throws -> Bool {
     let more = try await engine.step()
@@ -119,20 +156,18 @@ public struct MailboxOverview {
     }
     return Page(
       address: w?.address,
-      configured: !engine.settings.key.isEmpty && engine.settings.endpoint != nil, issue: issue,
+      configured: engine.settings.issue == nil, issue: issue,
       letters: letters, drafts: try db.drafts(), used: Int(totals[0]) ?? 0,
-      limit: engine.settings.limit, tokens: Int(totals[1]) ?? 0, missing: Int(totals[2]) ?? 0)
+      limit: engine.settings.limit, tokens: Int(totals[1]) ?? 0, missing: Int(totals[2]) ?? 0,
+      models: models)
   }
   // Do not deserialize years of letters every time the wall clock ticks.
   private var nextChange: Tick = 0
-  private var lastSettings = ""
+  private var lastModels: ModelOptions?
+  private var lastLimit = 0
   public var needsRefresh: Bool {
-    now() >= nextChange || lastSettings != settingsSignature
-  }
-  private var settingsSignature: String {
-    let settings = engine.settings
-    return String(settings.limit) + "-" + String(settings.key.isEmpty) + "-"
-      + String(settings.endpoint == nil)
+    now() >= nextChange || lastLimit != engine.settings.limit
+      || lastModels != models
   }
   public func snapshot() throws -> String {
     let t = now()
@@ -148,9 +183,11 @@ public struct MailboxOverview {
     calendar.timeZone = town
     let tomorrow =
       calendar.startOfDay(for: Date(timeIntervalSince1970: t)).timeIntervalSince1970 + 86400
-    let encoded = try json(page())
+    let state = try page()
+    let encoded = try json(state)
     nextChange = min(tomorrow, Double(deadlines[0][0]) ?? tomorrow)
-    lastSettings = settingsSignature
+    lastLimit = state.limit
+    lastModels = state.models
     return encoded
   }
   public func message(_ raw: String) throws -> String {
@@ -158,8 +195,8 @@ public struct MailboxOverview {
     let t = now()
     switch c.op {
     case "start":
-      guard try db.world() == nil, !engine.settings.key.isEmpty, engine.settings.endpoint != nil
-      else { throw Problem.missingKey }
+      if let issue = engine.settings.issue { throw issue }
+      guard try db.world() == nil else { throw Problem.invalid }
       try db.save(.create(at: t))
     case "save":
       guard let draft = c.draft else { throw Problem.invalid }
@@ -172,11 +209,7 @@ public struct MailboxOverview {
       try db.run(
         "UPDATE mail SET opened=? WHERE received=1 AND id=? AND due<=? AND opened IS NULL",
         [t, id, t])
-    case "retry":
-      if !engine.busy, var w = try db.world(), w.job?.attempt != 4 {
-        w.retry = 0
-        try db.save(w)
-      }
+    case "retry": try retryIfNeeded()
     case "state": break
     default: throw Problem.invalid
     }

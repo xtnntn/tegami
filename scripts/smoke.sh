@@ -6,14 +6,24 @@ dir=$(mktemp -d "$PWD/.build/ui.XXXXXX")
 export TEGAMI_TEST_ROOT="$dir"
 echo "$dir"
 umask 077
-echo 'DEEPSEEK_API_KEY=offline-fixture' > "$dir/.env"
 scenario(){
  cp "Tests/$1.js" "$dir/scenario.js"
  TEGAMI_SCENARIO="$1" dist/debug/Tegami.app/Contents/MacOS/Tegami
  mv "$dir/screen.png" "$dir/$1.png"
 }
+scenario connection
+scenario connectionSave
 scenario setup
 scenario registered
+scenario models
+grep -qx 'BASE_URL=https://provider.example/v1' "$dir/.env"
+grep -qx 'API_MODE=responses' "$dir/.env"
+grep -qx 'API_KEY=offline-secret' "$dir/.env"
+mv "$dir/.env" "$dir/saved.env"
+echo 'MODEL_PROVIDER=ai-pixel' > "$dir/.env"
+scenario astra
+grep -qx 'MODEL_PROVIDER=ai-pixel' "$dir/.env"
+mv "$dir/saved.env" "$dir/.env"
 sqlite3 "$dir/post.sqlite" <<'SQL'
 insert into mail(received,stamp,sent,due,opened,text) values
 (1,'2026-11-12 11:11',1600000000,1600003600,1600003700,'秋天的第一封信。'),

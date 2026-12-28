@@ -12,7 +12,7 @@ for (const name of ['index.html', 'ink.js', 'mail.css', 'mail.js', 'paper.js'])
   copyFileSync('Web/' + name, out + '/Web/' + name)
 for (const name of ['OFL.txt', 'Yozai-Regular.woff2'])
   copyFileSync('docs/design/ink/' + name, out + '/Web/' + name)
-copyFileSync('.env.example', out + '/settings.example')
+copyFileSync('scripts/windows/settings.example', out + '/settings.example')
 
 // World.swift is the single source for all model instructions. Accept only
 // the literal forms used by Instructions and fail the build on missing text.

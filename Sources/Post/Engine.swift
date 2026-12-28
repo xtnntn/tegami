@@ -16,13 +16,14 @@ import Foundation
     -> T
   {
     try Task.checkCancellation()
-    guard !settings.key.isEmpty else { throw Problem.missingKey }
+    let settings = self.settings
+    if let issue = settings.issue { throw issue }
     let day = String(local(now()).prefix(10))
     let count = try db.run("SELECT COUNT(*) FROM calls WHERE day=?", [day])[0][0]
     guard (Int(count) ?? 0) < settings.limit else { throw Problem.budget }
     try db.run(
       "INSERT INTO calls(time,day,task,model,result) VALUES(?,?,?,?,?)",
-      [now(), day, role.rawValue, settings.model(role), "started"])
+      [now(), day, role.rawValue, settings.model(for: role), "started"])
     let id = db.lastID
     do {
       let a = try await api.generate(

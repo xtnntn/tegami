@@ -422,5 +422,201 @@ func sheet(_ text: String, _ sealed: Bool = true) -> Draft {
       req.url?.absoluteString == "https://api.deepseek.com/chat/completions"
         && !String(decoding: req.httpBody!, as: UTF8.self).contains("fixture"),
       "DeepSeek URL and credential outside prompt")
+    try await modelServices(root)
+  }
+
+  @MainActor static func modelServices(_ root: URL) async throws {
+    let gateway = Gateway()
+    let legacy = """
+      # My settings
+      DEEPSEEK_API_KEY="official-secret"
+      SUBROUTER_API_KEY=other-secret
+      API_KEY=custom-secret
+      BASE_URL=https://api.deepseek.com
+      MODEL=shared-direct
+      MODEL_PROFILE=old-profile
+      MODEL_LIFE=old-life
+      MODEL_MEMORY=old-memory
+      MODEL_WRITE=custom-writer
+      MODEL_EVENT_REVIEW=old-event
+      MODEL_LETTER_REVIEW=old-review
+      API_MODE=responses
+      DAILY_CALLS=13
+      """
+    let direct = Settings(legacy)
+    let local = direct.selecting(.qwenwork)
+    let astra = direct.selecting(.aiPixel)
+    try check(
+      direct.provider == .direct && direct.model == "shared-direct"
+        && direct.key == "official-secret" && direct.responses,
+      "legacy direct settings remain active")
+    try check(
+      local.key.isEmpty && local.issue == nil && !local.responses && local.limit == direct.limit
+        && local.model == "qwenwork/deepseek-flash",
+      "all six tasks use QwenWork Flash without direct overrides or keys")
+    try check(
+      astra.provider?.rawValue == "ai-pixel" && astra.magpie && astra.issue == nil
+        && astra.key.isEmpty && !astra.responses && astra.limit == direct.limit
+        && astra.model == "ai-pixel/gpt-6.3-astra",
+      "all six AI Pixel tasks use Astra without remote overrides or keys")
+    for (config, expected) in [
+      (Settings("DEEPSEEK_API_KEY=fixture"), "deepseek-flash"),
+      (Settings("CONFIG_VERSION=2\nBASE_URL=https://api.example/v1\nAPI_KEY=test\nMODEL=shared-direct"), "shared-direct"),
+      (local, "qwenwork/deepseek-flash"), (astra, "ai-pixel/gpt-6.3-astra"),
+    ] {
+      let models = try Role.allCases.map { role in
+        let request = try gateway.request(role, "test", "fiction", settings: config)
+        let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
+        return body["model"] as? String
+      }
+      try check(models.allSatisfy { $0 == expected }, "all task payloads use " + expected)
+    }
+    let oldWriter = try gateway.request(.write, "", "", settings: direct)
+    let oldBody = try JSONSerialization.jsonObject(with: oldWriter.httpBody!) as! [String: Any]
+    try check(oldBody["model"] as? String == "custom-writer", "direct role overrides still work")
+    let astraRequest = try gateway.request(.write, "check", "fiction", settings: astra)
+    let payload = try JSONSerialization.jsonObject(with: astraRequest.httpBody!) as! [String:Any]
+    try check(
+      astraRequest.url == local.endpoint && astraRequest.value(forHTTPHeaderField: "Authorization") == nil
+        && payload["model"] as? String == Settings.astraModel && payload["messages"] != nil
+        && payload["reasoning_effort"] as? String == "low" && payload["thinking"] == nil,
+      "Astra uses the tested loopback chat request")
+    let catalog = Data(#"{"data":[{"id":"ai-pixel/gpt-6.3-astra"}]}"#.utf8)
+    try Gateway.validateCatalog(catalog, expecting: Settings.astraModel)
+    do {
+      try Gateway.validateCatalog(catalog, expecting: Settings.qwenModel)
+      throw Problem.invalid
+    } catch Problem.magpieModel(let model) {
+      try check(model == Settings.qwenModel, "another provider cannot satisfy the selected route")
+    }
+    let similar = Data(#"{"data":[{"id":"other/gpt-6.3-astra"},{"id":"ai-pixel/gpt-6.2-astra"}]}"#.utf8)
+    do {
+      try Gateway.validateCatalog(similar, expecting: Settings.astraModel)
+      throw Problem.invalid
+    } catch Problem.magpieModel(let model) {
+      try check(model == Settings.astraModel, "Astra needs an exact provider and model match")
+    }
+    let request = try gateway.request(.write, "instruction", "story", settings: local)
+    let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
+    try check(
+      request.url?.absoluteString == "http://127.0.0.1:3425/v1/chat/completions"
+        && request.value(forHTTPHeaderField: "Authorization") == nil
+        && body["model"] as? String == Settings.qwenModel && body["messages"] != nil
+        && body["stream"] as? Bool == false && body["thinking"] == nil
+        && body["max_tokens"] as? Int == 16384 && body["reasoning_effort"] as? String == "low"
+        && !String(decoding: request.httpBody!, as: UTF8.self).contains("secret"),
+      "loopback chat payload contains no remote credential or vendor-specific thinking flag")
+    let keyed = Settings(legacy + "\nMAGPIE_API_KEY=local-only\nMAGPIE_PORT=6363")
+    let auth = try gateway.request(.life, "", "", settings: keyed.selecting(.qwenwork))
+    let viaPixel = try gateway.request(.life, "", "", settings: keyed.selecting(.aiPixel))
+    try check(
+      auth.url?.port == 6363 && auth.url?.host == "127.0.0.1"
+        && auth.value(forHTTPHeaderField: "Authorization") == "Bearer local-only"
+        && viaPixel.url == auth.url && viaPixel.value(forHTTPHeaderField: "Authorization") == "Bearer local-only"
+        && keyed.key == "official-secret",
+      "optional gateway key and port stay on loopback")
+    let forbidden =
+      [
+        "MODEL_PROVIDER=invalid", "BASE_URL=http://127.0.0.2:3425/v1",
+        "BASE_URL=http://example.org", "MODEL_PROVIDER=qwenwork\nMAGPIE_API_KEY=bad key",
+        "MODEL_PROVIDER=ai-pixel\nMAGPIE_PORT=0", "MODEL_PROVIDER=ai-pixel\nMAGPIE_API_KEY=bad key",
+      ]
+      + ["0", "65536", "-1", "3425@evil.test", "3425/path"].map {
+        "MODEL_PROVIDER=qwenwork\nMAGPIE_PORT=" + $0
+      }
+    try check(
+      forbidden.allSatisfy {
+        let s = Settings(legacy + "\n" + $0)
+        return s.issue != nil && (try? gateway.request(.profile, "", "", settings: s)) == nil
+      }, "reject unknown services, arbitrary HTTP and malformed Magpie ports")
+    let folder = root.appendingPathComponent("providers")
+    let template = root.appendingPathComponent("example")
+    let file = folder.appendingPathComponent(".env")
+    let initial = legacy + "\nMODEL_PROVIDER=qwenwork\n"
+    try initial.write(to: template, atomically: true, encoding: .utf8)
+    let box = try Mailbox(directory: folder, template: template)
+    let state = try box.message(#"{"op":"start"}"#)
+    try check(
+      try box.page().configured && !state.contains("secret") && !state.contains("custom-writer")
+        && !state.contains("shared-direct") && state.contains("qwenwork"),
+      "no inactive route or credential in WebKit")
+    let address = try box.page().address
+    func edit(_ url: String, _ key: String = "", model: String = "fiction-writer",
+              mode: String = "chat", clear: Bool = false) throws -> ModelEdit {
+      ModelEdit(revision: try box.page().models.revision, baseURL: url, model: model,
+                mode: mode, key: key, clearKey: clear)
+    }
+    let newURL = "https://provider.example/v1"
+    let valid = try edit(newURL + "/", "secret=$1")
+    let windows = "# untouched\r\nCONFIG_VERSION=2\r\nMODEL=old\r\nDAILY_CALLS=13\r\n"
+    let changed = try Settings(windows).updating(valid, in: windows)
+    try check(changed.hasPrefix("# untouched\r\nDAILY_CALLS=13\r\n") && changed.hasSuffix("API_KEY=secret=$1\r\n"),
+              "provider edit preserves comments, equals signs, dollar signs and line endings")
+    let unchanged = try edit("http://127.0.0.1:3425/v1", model: Settings.qwenModel)
+    _ = try await box.saveConnection(json(unchanged))
+    try check(try String(contentsOf: file, encoding: .utf8) == initial, "unchanged local route preserved")
+    let result = try await box.saveConnection(json(valid))
+    let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
+    let active = box.engine.settings
+    let current = try String(contentsOf: file, encoding: .utf8)
+    try check(
+      try active.endpoint?.absoluteString == newURL + "/chat/completions"
+        && mode == 0o600 && !result.contains("secret") && box.page().address == address
+        && active.key == "secret=$1" && active.limit == 13 && active.model(for: .write) == "fiction-writer"
+        && !current.contains("MODEL_WRITE=") && !current.contains("MODEL_PROVIDER="),
+      "new provider resets old overrides, preserves private file, quota and mailbox")
+    for invalid in try [
+      edit("https://other.example/v1"), edit(newURL + "/other"),
+      edit("http://127.0.0.1.example/v1", "secret"), edit("https://person:pw@example.com", "secret"),
+      edit("https://example.com?key=x", "secret"), edit("https://example.com/#frag", "secret"),
+      edit("http://example.com", "secret"), edit(newURL, "a\nDAILY_CALLS=1000"),
+      edit(newURL, model: "writer\rAPI_KEY=x"), edit(newURL, mode: "other"),
+      edit(newURL, model: ""), edit(newURL + "/responses", "secret"), edit(newURL, clear: true)
+    ] {
+      do {
+        _ = try await box.saveConnection(json(invalid))
+        throw Problem.invalid
+      } catch Problem.configuration {} catch Problem.missingKey {}
+    }
+    try check(try box.engine.settings == active && String(contentsOf: file, encoding: .utf8) == current,
+              "rejected addresses, field injection and missing keys leave service untouched")
+    let responses = try edit(newURL, model: "fiction-v2", mode: "responses")
+    _ = try await box.saveConnection(json(responses))
+    let req = try gateway.request(.life, "test", "fixture", settings: box.engine.settings)
+    let packet = try JSONSerialization.jsonObject(with: req.httpBody!) as! [String: Any]
+    try check(req.url?.absoluteString == newURL + "/responses" && packet["input"] != nil
+      && packet["model"] as? String == "fiction-v2" && req.value(forHTTPHeaderField: "Authorization") == "Bearer secret=$1",
+      "same base URL keeps key and changes protocol and model")
+    do {
+      _ = try await box.saveConnection(json(valid))
+      throw Problem.invalid
+    } catch Problem.settingsChanged {}
+    let oldForm = try edit(newURL)
+    try "MODEL_PROVIDER=qwenwork\nDAILY_CALLS=13".write(to: file, atomically: true, encoding: .utf8)
+    do {
+      _ = try await box.saveConnection(json(oldForm))
+      throw Problem.invalid
+    } catch Problem.settingsChanged {}
+    try check(box.needsRefresh && box.engine.settings.magpie, "stale form cannot overwrite external changes")
+    let loopback = try active.updating(edit("http://localhost:9999/v1"), in: current)
+    let localRequest = try gateway.request(.life, "", "", settings: Settings(loopback))
+    try check(localRequest.value(forHTTPHeaderField: "Authorization") == nil
+      && localRequest.url?.absoluteString == "http://localhost:9999/v1/chat/completions",
+      "local service accepts no key and never inherits remote credentials")
+    let scripted = Scripted()
+    let engine = Engine(
+      box.db, api: scripted, settings: Settings("MODEL_PROVIDER=qwenwork"), now: { base })
+    try scripted.queue(.profile, profile)
+    let _: Person = try await engine.call(.profile, "", [:])
+    try check(
+      try box.db.run("SELECT model, result FROM calls") == [[Settings.qwenModel, "ok"]],
+      "keyless QwenWork calls use the same ledger")
+    engine.settings = astra
+    try scripted.queue(.profile, profile)
+    let _: Person = try await engine.call(.profile, "", [:])
+    try check(
+      try box.db.run("SELECT model FROM calls ORDER BY id") == [[Settings.qwenModel], [Settings.astraModel]]
+        && Mailbox(db: box.db, engine: engine).page().used == 2,
+      "Astra shares the same daily usage count and keeps its own model ID")
   }
 }

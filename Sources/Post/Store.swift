@@ -5,17 +5,26 @@ typealias Tick = Double
 
 enum Problem: Error, Equatable {
   case storage, invalid, missingKey, network, budget, malformed
+  case configuration, settingsChanged, magpieOffline, magpieAccess
+  case magpieModel(String)
   case http(Int)
+  case magpieHTTP(Int)
   case exhausted
   var hint: String {
     switch self {
     case .storage: return "本机存储异常，请检查磁盘空间与文件权限。"
     case .invalid: return "信件状态已改变，请重新打开信箱。"
-    case .missingKey: return "请先在本机配置文件中填写新的 API 密钥。"
+    case .missingKey: return "请填写这个服务地址对应的 API 密钥。"
+    case .configuration: return "请检查服务地址、接口格式、模型名和密钥。请填写 HTTPS 根地址，省略末尾的 /chat/completions 或 /responses。"
+    case .settingsChanged: return "配置已在别处更改，请关闭后重新打开模型配置。"
+    case .magpieOffline: return "无法读取本机模型列表，请检查地址和 /models 接口。"
+    case .magpieAccess: return "请检查本机模型服务的密钥和所选服务的访问权限。"
+    case .magpieModel(let model): return "本机模型服务暂时没有提供 \(model)，请检查该服务和模型是否已启用。"
     case .budget: return "已达本日调用上限，明天自动继续。"
     case .network: return "暂时无法连接模型服务，稍后自动重试。"
     case .malformed: return "模型返回格式异常，请检查接口设置。"
     case .http(let code): return "模型服务返回 \(code)，请检查密钥、余额和型号。"
+    case .magpieHTTP(let code): return "模型请求失败（\(code)），请在本机模型服务中检查所选服务的配置和额度。"
     case .exhausted: return "首信暂时无法投递，请检查模型设置。"
     }
   }

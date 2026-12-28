@@ -281,6 +281,24 @@ body.quiet header{display:none}
 <dialog id="confirm"><h2>丢弃这封草稿？</h2><p>丢弃后不能恢复。</p><footer><button data-close>继续写</button><button id="remove" class="ink">丢弃</button></footer></dialog>
 <dialog id="settings"><h2>本机信箱</h2><p id="usage"></p><p id="problem"></p><p>信件保存在这台电脑。模型服务可能收到寄出的原文和相关经历。完全退出后暂停处理。</p><button id="folder">显示信箱文件夹</button>
 <footer><button data-close>返回</button><button id="editConfig">模型配置</button><button id="retry" class="ink">重新载入</button></footer></dialog>
+<dialog id="models" aria-labelledby="modelsTitle">
+  <h2 id="modelsTitle">模型配置</h2>
+  <p class="lead">填写兼容 OpenAI 接口的服务信息。</p>
+  <fieldset id="connectionFields">
+    <label>服务地址<input id="baseURL" type="url" spellcheck="false" autocomplete="off" placeholder="https://api.example.com/v1"></label>
+    <div class="modelRow">
+      <label>模型名称<input id="modelName" spellcheck="false" autocomplete="off" placeholder="服务商提供的模型 ID"></label>
+      <label>接口格式<select id="apiMode">
+        <option value="chat">Chat Completions</option>
+        <option value="responses">Responses</option>
+      </select></label>
+    </div>
+    <label>API 密钥<input id="apiKey" type="password" autocomplete="new-password" spellcheck="false"></label>
+    <label id="clearKeyRow" hidden><input type="checkbox" id="clearKey">移除已保存的密钥</label>
+  </fieldset>
+  <p id="providerHint" role="status"></p>
+  <footer><button id="editFile">编辑配置文件…</button><button id="cancelModel" data-close>取消</button><button class="ink" id="applyModel">保存</button></footer>
+</dialog>
 <button role="alert" id="error" hidden></button>
 <button id="turn" hidden aria-label="跳过拆信动画"><canvas id="turnCanvas"></canvas></button>
 <button id="intro" aria-label="跳过手写动画"><canvas id="film"></canvas></button>

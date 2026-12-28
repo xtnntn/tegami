@@ -77,7 +77,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       setUpStatusItem()
       window.contentView = web
       window.center()
-      window.setFrameAutosaveName("TegamiMailbox")
+      #if DEBUG
+        if ProcessInfo.processInfo.environment["TEGAMI_TEST_ROOT"] == nil {
+          window.setFrameAutosaveName("TegamiMailbox")
+        }
+      #else
+        window.setFrameAutosaveName("TegamiMailbox")
+      #endif
       web.loadFileURL(html, allowingReadAccessTo: html.deletingLastPathComponent())
       present()
       refresh()
@@ -151,6 +157,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     if !window.isVisible { NSApp.hide(nil) }
   }
   @objc func editSettings() {
+    present()
+    web.evaluateJavaScript("window.showModelSettings?.();void 0")
+  }
+  func editConfigFile() {
     let url = root.appendingPathComponent(".env")
     NSWorkspace.shared.open(
       [url], withApplicationAt: URL(fileURLWithPath: "/System/Applications/TextEdit.app"),
@@ -240,8 +250,23 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
     do {
       if raw == "config" {
-        editSettings()
+        editConfigFile()
         replyHandler("{}", nil)
+        return
+      }
+      if raw.hasPrefix("connection:") {
+        let edit = String(raw.dropFirst("connection:".count))
+        Task {
+          do {
+            let state = try await box.saveConnection(edit)
+            lastSnapshot = state
+            replyHandler(state, nil)
+            runWorker()
+          } catch {
+            refresh()
+            replyHandler(nil, Mailbox.describe(error))
+          }
+        }
         return
       }
       if raw == "directory" {

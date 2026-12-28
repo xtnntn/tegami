@@ -1,0 +1,11 @@
+const ok=(value,why)=>{if(!value)throw Error(why)};
+await document.fonts.ready;
+finish();
+$('configure').click();
+$('baseURL').value='https://mail.example/v1/';
+$('modelName').value='first-model';
+$('apiKey').value='offline-fixture';
+await $('applyModel').onclick();
+ok(!document.getElementById('models').open&&page.configured&&!$('enroll').disabled,'configure from fresh install');
+ok(page.models.hasKey&&!JSON.stringify(page).includes('offline-fixture')&&page.used===0,'private key and no model calls');
+return 'configure a clean mailbox without editing files';

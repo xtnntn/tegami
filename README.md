@@ -39,7 +39,7 @@ Tegami 是一款支持 macOS 和 Windows 的写信应用。登记地址后，你
 **macOS**
 
 1. 打开下载好的 DMG，将左侧的 Tegami 拖到右侧的「**应用程序**」文件夹。推出磁盘映像，再从「应用程序」打开 Tegami。
-2. 按 [DeepSeek 官方指引](https://api-docs.deepseek.com/zh-cn/)申请 API 密钥。在 Tegami 点「**打开模型配置**」或按 <kbd>⌘</kbd> <kbd>,</kbd>，将密钥填到 `DEEPSEEK_API_KEY=` 后，按 <kbd>⌘</kbd> <kbd>S</kbd> 保存原文件。切回信箱，等到出现「配置已就绪」。
+2. 点「**打开模型配置**」或按 <kbd>⌘</kbd> <kbd>,</kbd>。Mac 0.4.3 在[配置窗口](docs/design/mailbox/connection.png)填写服务地址、模型名称和 API 密钥，选择接口格式后保存。上方公开下载的 v0.3.0 会直接打开配置文件，该版在 `DEEPSEEK_API_KEY=` 后填入密钥并保存。
 3. 点「**登记地址**」获得一个六位数的虚拟通信地址。只需登记一次，无需填写真实住址。从这时起，应用会调用模型，可能产生费用。
 4. 首信通常要等 **2 至 5 个现实小时**。保持 Mac 唤醒、联网，让 Tegami 继续运行。首页没有倒计时。可以按 <kbd>⌘</kbd> <kbd>M</kbd> 收起窗口，等 Dock 图标变化后再回来。
 5. 点「**拆信**」读信。点「回信」可对照原信写，点「写信」可另起一封。写完先点「封信」，还想改就点「拆开修改」。点「**寄出**」才盖上邮戳。
@@ -118,28 +118,13 @@ Tegami 在本机保存信箱，你可以离线重读旧信、继续写草稿。*
 - **备份**　先打开信箱文件夹，再按 ⌘Q 完全退出。把整个目录复制到可信位置，保留可能存在的 `-wal` 与 `-shm` 文件。若希望单独保管密钥，备份时排除 `.env`。目前没有跨设备同步。
 
 <details>
-<summary>模型设置与更换密钥</summary>
+<summary>模型设置与更换服务</summary>
 
-应用首次启动会根据[配置模板](.env.example)创建本机 `.env`。按 <kbd>⌘</kbd> <kbd>,</kbd> 编辑这份文件，保留文件名和纯文本格式。默认使用 [DeepSeek 官方接口](https://api-docs.deepseek.com/zh-cn/)，通常只需填入密钥。下面列出常用设置，接口地址默认是 `https://api.deepseek.com`。
+Mac 0.4.3 新安装时不预设服务商。按 <kbd>⌘</kbd> <kbd>,</kbd> 打开「模型配置」，使用你自己的兼容 OpenAI 接口的服务。服务地址填服务商给出的根路径，例如 `https://api.example.com/v1`，模型名称填写其提供的完整 ID，接口格式选 Chat Completions 或 Responses。保存后无需另行编辑配置文件。
 
-```dotenv
-DEEPSEEK_API_KEY=
-MODEL=deepseek-flash
-API_MODE=chat
-DAILY_CALLS=48
-```
+应用会按所选格式追加请求路径。更换地址时需重新输入对应密钥。原有笔友、信件、当日用量和在途信件的送达时间不变。选择前请确认服务商的数据处理方式和计费规则。详见[配置说明](docs/mac-mvp.md#切换模型服务)。
 
-已登记的信箱可以随时换密钥。保存后点「通信地址 → 重新载入」，会沿用原来的笔友与往来记录。
-
-可以给不同任务分别指定模型。留空的任务使用 `MODEL`。
-
-| 任务 | 配置项 |
-| --- | --- |
-| 初始化人物、推演日常 | `MODEL_PROFILE`、`MODEL_LIFE` |
-| 回忆往事、撰写信件 | `MODEL_MEMORY`、`MODEL_WRITE` |
-| 复核重大事件、审核信件 | `MODEL_EVENT_REVIEW`、`MODEL_LETTER_REVIEW` |
-
-如要自行接入其他服务，`BASE_URL` 填 HTTPS 接口根路径。`API_MODE=chat` 时程序追加 `chat/completions`，`API_MODE=responses` 时追加 `responses`。为避免把密钥发到错误的服务，`api.deepseek.com` 只读 `DEEPSEEK_API_KEY`，`subrouter.ai` 只读 `SUBROUTER_API_KEY`，其他主机读取 `API_KEY`。更换前请确认服务商的数据处理方式、费用和模型兼容性。
+Windows 版沿用[配置文件方式](docs/windows.md)。
 
 </details>
 

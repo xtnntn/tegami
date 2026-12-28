@@ -68,7 +68,8 @@ function update(data){
  $('home').hidden=!data.address;
  if(!editing())$('switch').hidden=!data.address;
  $('new').hidden=!letters.some(l=>l.received&&!l.unread);
- $('usage').textContent='今日模型调用 '+data.used+' / '+data.limit+' 次，已统计 '+data.tokens+' 词元。'+(data.missing?'\n另有 '+data.missing+' 次用量未返回。':'');
+ const provider=!data.models?'':data.configured?new URL(data.models.baseURL).host+' · '+data.models.model+(data.models.overrides?'（部分任务另设）':''):'请检查模型配置';
+ $('usage').textContent=(provider?provider+'\n':'')+'今日模型调用 '+data.used+' / '+data.limit+' 次，已统计 '+data.tokens+' 词元。'+(data.missing?'\n另有 '+data.missing+' 次用量未返回。':'');
  $('problem').textContent=data.issue;
  $('issue').textContent=data.issue;
  if(view==='home')homePage();
@@ -102,7 +103,7 @@ function homePage(){
  showRoute(out);
  $('onboard').hidden=$('disclosure').hidden=!!page.address;
  $('headline').textContent=page.address?'你的通信地址已经登记在邮局。':'登记一处通信地址';
- $('notice').textContent=page.address?'或许，有人会给你写信。':page.configured?'配置已就绪。登记后，邮局会为你分配一个信箱。':'先打开模型配置，填好 DEEPSEEK_API_KEY 并保存。';
+ $('notice').textContent=page.address?'或许，有人会给你写信。':page.configured?'配置已就绪。登记后，邮局会为你分配一个信箱。':'请先打开模型配置，填写你的服务地址和模型信息。';
  $('configure').textContent=page.configured?'查看模型配置':'打开模型配置';
  $('enroll').disabled=!page.configured;
  if(!item){
@@ -313,7 +314,73 @@ $('seal').onclick=async()=>{
 $('sealed').oncancel=e=>{e.preventDefault();$('unseal').click()};
 $('unseal').onclick=()=>{sealed=false;$('sealed').close();stash();focusField(fields[current],paper.scrollTop)};
 $('post').onclick=()=>finishDraft('post');
-$('configure').onclick=$('editConfig').onclick=()=>bridge('config');
+let choosingModel=false,returnToSettings=false,connection;
+function connectionHint(message,problem=false){
+ const hint=$('providerHint');
+ hint.textContent=message;
+ hint.classList.toggle('problem',problem)
+}
+function renderConnection(){
+ const address=$('baseURL').value.trim().replace(/\/+$/,'');
+ const same=address===connection.baseURL;
+ let local=false;
+ try{local=['127.0.0.1','[::1]','localhost'].includes(new URL(address).hostname)}catch{}
+ const saved=same&&connection.hasKey;
+ $('clearKeyRow').hidden=!(saved&&local);
+ if(!saved||!local)$('clearKey').checked=false;
+ $('apiKey').disabled=$('clearKey').checked;
+ $('apiKey').placeholder=$('clearKey').checked?'保存后移除密钥':saved?'已保存，留空保持不变':local?'本机服务无需认证时可留空':'填写该服务的 API Key';
+ const notice=connection.overrides
+  ?(same?'配置文件中另有按任务指定的型号。':'更换地址会清除原服务的分任务型号。')
+  :'密钥仅保存在这台 Mac 上。';
+ connectionHint(notice+'\n已拆信件和相关经历可能发给此服务。')
+}
+function showModelSettings(){
+ if(!page.models)return bridge('config');
+ if($('models').open)return;
+ if(active)finish();
+ returnToSettings=$('settings').open;
+ if(returnToSettings)$('settings').close();
+ connection=page.models;
+ $('baseURL').value=connection.baseURL;
+ $('modelName').value=connection.model;
+ $('apiMode').value=connection.mode;
+ $('apiKey').value='';
+ $('clearKey').checked=false;
+ renderConnection();
+ $('models').showModal();
+ $('baseURL').focus()
+}
+$('models').onclose=()=>{
+ $('apiKey').value='';
+ if(returnToSettings)$('settings').showModal();
+ returnToSettings=false
+};
+$('models').oncancel=e=>{if(choosingModel)e.preventDefault()};
+$('connectionFields').oninput=renderConnection;
+$('editFile').onclick=()=>{ $('models').close();return bridge('config') };
+$('applyModel').onclick=async()=>{
+ if(choosingModel)return;
+ const baseURL=$('baseURL').value.trim(),model=$('modelName').value.trim();
+ if(!baseURL){connectionHint('请填写服务商提供的接口根地址。',true);$('baseURL').focus();return}
+ if(!model){connectionHint('请填写服务商提供的模型名称。',true);$('modelName').focus();return}
+ const edit={revision:connection.revision,baseURL,model,mode:$('apiMode').value,
+  key:$('apiKey').value.trim(),clearKey:$('clearKey').checked};
+ choosingModel=true;
+ for(const id of ['connectionFields','editFile','cancelModel','applyModel'])$(id).disabled=true;
+ connectionHint('正在保存…');
+ try{
+  update(await bridge('connection:'+JSON.stringify(edit)));
+  $('apiKey').value='';
+  $('models').close()
+ }catch(error){
+  connectionHint(String(error.message||error),true)
+ }finally{
+  choosingModel=false;
+  for(const id of ['connectionFields','editFile','cancelModel','applyModel'])$(id).disabled=false
+ }
+};
+$('configure').onclick=$('editConfig').onclick=showModelSettings;
 $('folder').onclick=()=>bridge('directory');
 $('account').onclick=$('issue').onclick=()=>$('settings').showModal();
 $('retry').onclick=async()=>{await change('retry');$('settings').close()};

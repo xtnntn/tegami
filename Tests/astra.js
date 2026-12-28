@@ -1,0 +1,11 @@
+const ok=(value,why)=>{if(!value)throw Error(why)};
+await document.fonts.ready;
+ok(page.configured&&page.models.model==='ai-pixel/gpt-6.3-astra','old mailbox still works');
+$('account').click();
+$('editConfig').click();
+ok($('baseURL').value==='http://127.0.0.1:3425/v1'&&$('modelName').value===page.models.model,'existing local connection');
+ok($('providerHint').textContent.includes('已拆信件'),'data disclosure');
+ok($('models').scrollHeight<=$('models').clientHeight,'model settings fit');
+$('cancelModel').click();
+ok(page.used===0,'cancelling never calls a model');
+return 'legacy local settings are private to their mailbox';

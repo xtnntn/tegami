@@ -67,6 +67,17 @@
           let script = try String(
             contentsOf: root.appendingPathComponent("scenario.js"), encoding: .utf8)
           try await Task.sleep(nanoseconds: 800_000_000)
+          let scenario = ProcessInfo.processInfo.environment["TEGAMI_SCENARIO"]
+          if scenario == "connection" {
+            window.setContentSize(NSSize(width: 830, height: 562))
+          }
+          if scenario == "models" {
+            guard let app = NSApp.mainMenu?.items.first?.submenu,
+              let i = app.items.firstIndex(where: { $0.keyEquivalent == "," })
+            else { throw CocoaError(.fileReadUnknown) }
+            app.performActionForItem(at: i)
+            try await Task.sleep(nanoseconds: 180_000_000)
+          }
           let result: Any? = try await withCheckedThrowingContinuation { continuation in
             web.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
               continuation.resume(with: result)
@@ -74,9 +85,13 @@
           }
           guard result != nil else { exit(1) }
           print("UI", result ?? "empty")
-          let scenario = ProcessInfo.processInfo.environment["TEGAMI_SCENARIO"]
           if scenario == "writing" { try await completeParagraph() }
           try await Task.sleep(nanoseconds: 450_000_000)
+          // Occluded WebKit windows may suspend a fade on its first frame. Capture the
+          // settled view, keeping the ongoing mail route animation intact.
+          _ = try await web.evaluateJavaScript(
+            "for(const el of [$('inbox'),$('letter'),$('archive')]) for(const a of el.getAnimations()) a.finish()"
+          )
           let shot = try await web.takeSnapshot(configuration: nil)
           let image = NSBitmapImageRep(data: shot.tiffRepresentation!)!
           try image.representation(using: .png, properties: [:])!.write(

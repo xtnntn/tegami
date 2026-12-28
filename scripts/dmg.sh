@@ -18,8 +18,15 @@ app="$work/Tegami.app"
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
 arch=$(lipo -archs "$app/Contents/MacOS/Tegami")
 [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$arch" == arm64 ]] || exit 1
-grep -qx 'DEEPSEEK_API_KEY=' "$app/Contents/Resources/settings.example"
-if LC_ALL=C grep -aEqR '/Users/|sk-[[:alnum:]_-]{20,}' "$app/Contents"; then
+for field in BASE_URL MODEL API_KEY; do
+  grep -qx "$field=" "$app/Contents/Resources/settings.example"
+done
+if grep -Eqi 'qwenwork|ai-pixel|magpie|deepseek|MODEL_PROVIDER|127\.0\.0\.1' "$app/Contents/Resources/settings.example"; then
+  echo "配置模板含有预设服务，已停止打包。" >&2
+  exit 1
+fi
+if grep -Eq '^[[:space:]]*([A-Z_]+_)?API_KEY[[:space:]]*=.*[^[:space:]]' "$app/Contents/Resources/settings.example" ||
+  LC_ALL=C grep -aEqR '/Users/|sk-[[:alnum:]_-]{20,}' "$app/Contents"; then
   echo "应用中发现本机路径或疑似密钥，已停止打包。" >&2
   exit 1
 fi
