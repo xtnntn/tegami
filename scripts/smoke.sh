@@ -14,7 +14,11 @@ scenario(){
 scenario connection
 scenario connectionSave
 scenario setup
+scenario origin
+scenario usa
 scenario registered
+scenario updates
+[[ $(sqlite3 "$dir/post.sqlite" "SELECT json_extract(value,'$.geography.origin.path.id') FROM state") == lyon ]]
 scenario models
 grep -qx 'BASE_URL=https://provider.example/v1' "$dir/.env"
 grep -qx 'API_MODE=responses' "$dir/.env"
@@ -31,6 +35,7 @@ insert into mail(received,stamp,sent,due,opened,text) values
 (1,'2026-12-22 08:31',1600200000,1600205000,NULL,'今天寄来的第二封信。
 这张纸上，留了一片叶子。');
 SQL
+sqlite3 "$dir/post.sqlite" "UPDATE mail SET city='里昂',zone='Europe/Paris' WHERE id=3;"
 scenario inbox
 scenario reopen
 scenario archive

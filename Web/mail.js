@@ -82,6 +82,37 @@ async function change(op,params={}){
  update(data);
  return data
 }
+const placeFields=[$('country'),$('region'),$('city')];
+const originScope=()=>placeFields.map(f=>f.value).filter(Boolean);
+let locationList='';
+function renderPlaces(resetFrom=3){
+ const paths=page.locations||[];
+ let options=paths;
+ const keys=['country','region','id'];
+ const placeholders=['交给缘分','不限地区','不限城市'];
+ placeFields.forEach((field,i)=>{
+  const values=new Map(options.map(p=>[p[keys[i]],p.labels[i]]));
+  field.disabled=i>0&&!placeFields[0].value;
+  const selected=!field.disabled&&i<resetFrom&&values.has(field.value)?field.value:'';
+  field.replaceChildren(new Option(placeholders[i],''));
+  if(!field.disabled)for(const [key,label] of values)field.add(new Option(label,key));
+  field.value=selected;
+  if(selected)options=options.filter(p=>p[keys[i]]===selected)
+ });
+ const depth=originScope().length;
+ if(!options.length){$('range').textContent='暂时没有可选城市';return}
+ const prefix=depth?options[0].labels[depth-1]+' · ':'';
+ $('range').textContent=depth===3?options[0].labels.filter((s,i,a)=>i!==1||s!==a[2]+'市').join(' · '):
+  prefix+(options.length===1?'目前仅开放'+options[0].labels[2]:'从 '+options.length+' 座城市中随机相遇')
+}
+placeFields.forEach((field,i)=>field.onchange=()=>{
+ // Knowing the city is enough. Resolve its parent before submitting the full path.
+ if(field.id==='city'&&field.value){
+  const path=page.locations.find(p=>p.country===$('country').value&&p.id===field.value);
+  if(path)$('region').value=path.region
+ }
+ renderPlaces(i+1)
+});
 function homePage(){
  const item=incoming(),out=outgoing();
  $('welcome').hidden=!!item;
@@ -89,9 +120,9 @@ function homePage(){
  if(item){
   const unread=letters.filter(l=>l.unread).length;
   $('open').querySelector('span').textContent=item.unread?(unread>1?'拆信 · '+unread+' 封未拆':'拆信'):'重读来信';
-  $('postdate').textContent='日本寄出　'+item.month+' 月 '+item.day+' 日 '+item.stamp.slice(11);
+  $('postdate').textContent=item.postedFrom+'寄出　'+item.month+' 月 '+item.day+' 日 '+item.stamp.slice(11);
   $('postdate').dateTime=item.stamp.replace(' ','T');
-  $('postdate').title='日本当地时间　'+item.stamp;
+  $('postdate').title=item.postedFrom+'当地时间　'+item.stamp;
   $('envelope').dataset.stamp=item.stamp;
   $('envelope').dataset.unread=String(item.unread)
  }
@@ -102,10 +133,15 @@ function homePage(){
  $('inbox').classList.toggle('hasPost',!!out);
  showRoute(out);
  $('onboard').hidden=$('disclosure').hidden=!!page.address;
- $('headline').textContent=page.address?'你的通信地址已经登记在邮局。':'登记一处通信地址';
- $('notice').textContent=page.address?'或许，有人会给你写信。':page.configured?'配置已就绪。登记后，邮局会为你分配一个信箱。':'请先打开模型配置，填写你的服务地址和模型信息。';
+ const regional=Array.isArray(page.locations);
+ $('origin').hidden=!!page.address||!regional;
+ const available=JSON.stringify(page.locations);
+ if(!page.address&&available!==locationList)renderPlaces();
+ locationList=available;
+ $('headline').textContent=page.address?'你的通信地址已经登记在邮局。':regional?'你希望收到从哪里寄来的信？':'登记一处通信地址';
+ $('notice').textContent=page.address?'或许，有人会给你写信。':!page.configured?'请先打开模型配置，填写你的服务地址和模型信息。':regional?'她在当地长大，现在也住在那里。信件以中文呈现。':'配置已就绪。登记后，邮局会为你分配一个信箱。';
  $('configure').textContent=page.configured?'查看模型配置':'打开模型配置';
- $('enroll').disabled=!page.configured;
+ $('enroll').disabled=!page.configured||(regional&&!page.locations.length);
  if(!item){
   const p=fitDrawing($('station'),330,222);
   if(p)stationery(p)
@@ -131,7 +167,7 @@ function renderIndex(){
   row.children[0].append(item.day+' 日',hour);
   row.children[0].dateTime=item.stamp.replace(' ','T');
   row.children[1].dataset.icon=item.received?'envelope':'pen';
-  row.children[2].textContent=item.kind;
+  row.children[2].textContent=item.received?item.postedFrom+'来信':item.kind;
   row.children[3].textContent='第 '+item.number+' 封';
   postalMark(row.children[4],status);
   row.onclick=()=>readLetter(item,true);list.append(row)
@@ -153,9 +189,9 @@ function readHeader(){
  $('backLabel').hidden=!reference;
  $('lookup').title=reference?'回到原信，继续写（Esc）':'查阅上次寄出（Alt + R）';
  $('letterKind').textContent=item.kind;
- $('stamp').textContent=item.stamp;
+ $('stamp').textContent=(item.received?item.postedFrom+'　':'')+item.stamp;
  $('stamp').dateTime=item.stamp.replace(' ','T');
- $('stamp').title=item.received?'日本当地时间':'寄信地当地时间';
+ $('stamp').title=item.received?item.postedFrom+'当地时间':'寄信地当地时间';
  updateDelivery();
  displayText(item);
  sample.scrollTop=item.scroll;
@@ -384,7 +420,48 @@ $('configure').onclick=$('editConfig').onclick=showModelSettings;
 $('folder').onclick=()=>bridge('directory');
 $('account').onclick=$('issue').onclick=()=>$('settings').showModal();
 $('retry').onclick=async()=>{await change('retry');$('settings').close()};
-$('enroll').onclick=async()=>{await change('start');show('home')};
+let checkingUpdate=false;
+async function checkUpdates(){
+ const dialog=$('updates');
+ if(!dialog.open)dialog.showModal();
+ if(checkingUpdate)return;
+ checkingUpdate=true;
+ $('updateTitle').textContent='正在检查更新…';
+ $('versions').textContent='';
+ $('updateHint').textContent='正在连接 GitHub，查询 Tegami 最新公开版。';
+ $('downloadUpdate').hidden=$('retryUpdate').hidden=true;
+ try{
+  const {current,latest,status}=await bridge('checkUpdate');
+  $('versions').textContent='本机 v'+current+'　·　最新公开版 v'+latest;
+  $('updateTitle').textContent={
+   ahead:'本机版本比公开版更新',current:'已是最新公开版',
+   pending:'新版安装包暂未就绪',available:'发现新版本'
+  }[status];
+  $('updateHint').textContent={
+   ahead:'可以继续使用当前版本。',current:'',
+   pending:'请稍后再检查适用于这台电脑的安装包。',
+   available:'将在浏览器中下载安装包。下载完成后，请完全退出 Tegami，再手动安装。'
+  }[status];
+  $('retryUpdate').hidden=status!=='pending';
+  $('downloadUpdate').hidden=status!=='available';
+  $('downloadUpdate').textContent=window.tegami?'下载 Windows 版':'下载 Mac 版'
+ }catch{
+  $('updateTitle').textContent='暂时无法检查更新';
+  $('updateHint').textContent='未能从 GitHub 确认版本，请检查网络或稍后重试。';
+  $('retryUpdate').hidden=false
+ }finally{checkingUpdate=false}
+}
+$('checkUpdate').onclick=$('retryUpdate').onclick=checkUpdates;
+$('downloadUpdate').onclick=async()=>{
+ try{await bridge('downloadUpdate')}
+ catch{$('updateHint').textContent='无法打开下载链接，请检查默认浏览器或重新检查版本。';$('retryUpdate').hidden=false}
+};
+$('enroll').onclick=async()=>{
+ if(busy||page.address)return;
+ busy=true;$('enroll').disabled=true;
+ try{await change('start',{scope:originScope()});show('home')}
+ finally{busy=false;if(!page.address)homePage()}
+};
 $('intro').onclick=finish;$('logo').onclick=()=>start(true);
 addEventListener('keydown',e=>{
  if(e.isComposing||e.keyCode===229||document.querySelector('dialog[open]'))return;
@@ -404,6 +481,7 @@ change('state').then(()=>{show('home');start()}).catch(e=>{finish();failure(e)})
 // An explicit shortcut can leave the current paper only after its save succeeds.
 // The regular “打开信箱” action just brings the window back, with selection intact.
 window.menuAction=async destination=>{
+ if(destination==='updates')return checkUpdates();
  if(opening||finishing||busy||!page.address)return;
  if(destination==='write'&&$('new').hidden)return;
  if(active)finish();

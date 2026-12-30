@@ -59,6 +59,9 @@ func sheet(_ text: String, _ sealed: Bool = true) -> Draft {
     try check(
       local(54000) == "1970-01-02 00:00" && town.identifier == "Asia/Tokyo",
       "Japan local day changes at 15:00 UTC")
+    try check(
+      promptTime(53999) == "1970-01-01 23:59（周四）" && promptTime(54000) == "1970-01-02 00:00（周五）",
+      "weekday in prompts crosses midnight in Japan without changing stamps")
     let japanDB = try storage("Japan")
     try japanDB.insert("日本発", received: true, at: 54000, delay: 3600)
     let jp = try japanDB.letters()[0]
@@ -201,6 +204,12 @@ func sheet(_ text: String, _ sealed: Bool = true) -> Draft {
     try check(
       ai.requests.count == 6 && ai.requests[1].1.contains("找到主人"),
       "reaction, memory, writing and independent audit")
+    let exchange = try decode([String: String].self, ai.requests[4].1)
+    try check(
+      exchange["刚刚拆开的来信原文（编号 3）"] == "找到主人了"
+        && exchange["这封来信的时间"]?.contains(local(clock)) == true
+        && ai.instructions[4].contains(Instructions.reply),
+      "the chosen envelope follows the opening through the live and memory steps")
     try check(
       !ai.instructions.contains { $0.contains("motiveQuote") || $0.contains(Instructions.firstMotive) },
       "ordinary correspondence needs no first-contact explanation")
@@ -210,6 +219,9 @@ func sheet(_ text: String, _ sealed: Bool = true) -> Draft {
           && !$0.1.contains("明日才寄")
       }, "no hints from sealed, future or draft letters in ANY call")
     let crossing = try cats.letters("received=1 ORDER BY id DESC")[0]
+    try check(
+      Mail.transit.contains(crossing.due - crossing.sent) && Mail.transit == 21600...43200,
+      "subsequent pen pal mail uses 6-12h transit")
     try check(try !box.snapshot().contains("太好了") && !box.unread(), "in-transit mail hidden")
     clock = crossing.due + 1
     try check(try box.unread() && !box.snapshot().contains("太好了"), "delivery without opening")
@@ -218,6 +230,14 @@ func sheet(_ text: String, _ sealed: Bool = true) -> Draft {
     try check(
       try original.contains("太好了") && original == box.snapshot() && !original.contains("opened"),
       "recovery idempotent and no read receipts")
+    let slow = sheet("明天见")
+    try cats.save(slow, at: clock)
+    clock = base + 200000
+    _ = try box.message("{\"op\":\"post\",\"key\":\"\(slow.key)\"}")
+    let postedSlow = try cats.letters("received=0 ORDER BY id DESC")[0]
+    try check(
+      Mail.transit.contains(postedSlow.due - postedSlow.sent),
+      "user mail uses 6-12h transit")
     let mdb = try storage("memory")
     try mdb.insert("橘猫叫栗子", received: false, at: base - 1000, delay: 600)
     try mdb.run("UPDATE mail SET opened=?", [base - 1])
@@ -330,12 +350,15 @@ func sheet(_ text: String, _ sealed: Bool = true) -> Draft {
     let initAI = Scripted()
     let genesis = Engine(firstDB, api: initAI, settings: mock, now: { base })
     let newBox = Mailbox(db: firstDB, engine: genesis)
-    _ = try newBox.message(#"{"op":"start"}"#)
+    _ = try newBox.message(#"{"op":"start","scope":["jp","hokkaido","hakodate"]}"#)
     let start = try firstDB.world()!
     try check(
       start.cursor == base - 7 * 86400 && (7200...18000).contains(start.deadline - base),
       "seven-day prehistory and random first delivery")
-    try initAI.queue(.profile, profile)
+    var localProfile = profile
+    localProfile.grewUp = "函馆"
+    localProfile.place = "函馆"
+    try initAI.queue(.profile, localProfile)
     _ = try await genesis.step()
     let impulse = "收工时又看到门边那把伞，想问问镇子外面的人如何处理没人来认的东西。"
     for i in 0..<4 {
@@ -396,9 +419,10 @@ func sheet(_ text: String, _ sealed: Bool = true) -> Draft {
       try invalid.letters().isEmpty && invalid.world()?.job?.attempt == 1 && api.requests.isEmpty,
       "unverifiable source rejected before posting")
     try check(
-      (ai.instructions + initAI.instructions + life.instructions).allSatisfy {
+      (ai.instructions + life.instructions).allSatisfy {
         $0.contains("Asia/Tokyo") && $0.contains("日本女性")
-      }, "Japanese setting shared by all roles")
+      } && initAI.instructions.allSatisfy { $0.contains("Asia/Tokyo") && $0.contains("函馆") },
+      "legacy and selected Japanese settings shared by all roles")
     try check(
       initAI.instructions.contains { $0.contains("日常白话") && !$0.contains("有文采") },
       "plain personal voice reaches the actual writer")
@@ -422,7 +446,86 @@ func sheet(_ text: String, _ sealed: Bool = true) -> Draft {
       req.url?.absoluteString == "https://api.deepseek.com/chat/completions"
         && !String(decoding: req.httpBody!, as: UTF8.self).contains("fixture"),
       "DeepSeek URL and credential outside prompt")
+    try await exchangeContext(root)
+    try await memoryContinuity(root)
     try await modelServices(root)
+    try await regions(root)
+  }
+
+  @MainActor static func exchangeContext(_ root: URL) async throws {
+    let path = root.appendingPathComponent("exchange.sqlite")
+    let db = try Store(path)
+    let t = base + 0.1234567
+    let original = "你有收到吗？我也送你一块 🍫。"
+    let sent = "我正在等下午的公交车。"
+    try db.insert("旧的寄件", received: true, at: t - 9000, delay: 300)
+    try db.insert(original, received: false, at: t - 5000, delay: 4000)
+    try db.insert(sent, received: true, at: t - 900, delay: 5400)
+    try db.insert("没拆开的信", received: false, at: t - 500, delay: 300)
+    try db.insert("未来的寄件", received: true, at: t + 1, delay: 5400)
+    try db.insert("稍后才拆", received: false, at: t - 200, delay: 100)
+    try db.run("UPDATE mail SET opened=? WHERE id=2", [t])
+    try db.run("UPDATE mail SET opened=? WHERE id=6", [t + 1])
+    try db.record("对方来信", original, at: t, source: 2)
+    let source = db.lastID
+    try db.record("私稿", "没寄出的笔友私稿", at: t - 30)
+    var w = world()
+    w.job = Composition(time: t, first: false, motive: "想回几句", cues: [], justOpened: 2)
+    try db.save(w)
+    let model = Scripted()
+    let e = Engine(db, api: model, settings: mock, now: { t + 15 })
+    try model.queue(.memory, Memories(recalled: [], scene: "只想起天气"))
+    _ = try await e.step()
+    let restart = Engine(try Store(path), api: model, settings: mock, now: { t + 60 })
+    try model.queue(.write, Manuscript(action: "send", text: "记错了。", sources: []))
+    try model.queue(.letterReview, no)
+    try model.queue(.write, Manuscript(action: "send", text: "我收到了。", sources: [2]))
+    try model.queue(.letterReview, yes)
+    for _ in 0..<4 { _ = try await restart.step() }
+    let writes = try model.requests.filter { $0.0 == .write }.map { try decode([String:String].self, $0.1) }
+    let audits = try model.requests.filter { $0.0 == .letterReview }.map { try decode([String:String].self, $0.1) }
+    try check(
+      writes.count == 2 && writes.allSatisfy {
+        $0["刚刚拆开的来信原文（编号 2）"] == original
+          && $0["自己上一封寄出的信（\(local(t - 900))）"] == sent && $0["邮路交错"] != nil
+          && $0["所知"]?.contains(original) == false
+          && !$0.values.contains { $0.contains("私稿") || $0.contains("旧的寄件") }
+      }, "snapshot and revision recover both originals even when memory omitted the entire letter")
+    try check(
+      audits.count == 2 && audits.allSatisfy {
+        $0["刚刚拆开的来信原文（编号 2）"] == original && $0["已核验来源编号"] == "[2]"
+      } && model.requests.allSatisfy {
+        !$0.1.contains("没拆开的信") && !$0.1.contains("未来的寄件") && !$0.1.contains("稍后才拆")
+      }, "review checks uncited originals without disclosing later mail or unopened letters")
+    try check(
+      try db.letters("id>6").map(\.text) == ["我收到了。"]
+        && db.run("SELECT COUNT(*) FROM history WHERE kind IN ('想起','重读')")[0][0] == "0",
+      "verified reply can cite the new letter without fabricating recall or reread")
+    var fields = [String:String]()
+    for id in [1, 3, 4, 5, 6] {
+      var invalid = Composition(time: t, first: false, motive: "", cues: [], justOpened: id)
+      do {
+        try e.includeExchange(&invalid, in: &fields)
+        throw Problem.storage
+      } catch Problem.invalid {}
+    }
+    try check(fields.isEmpty, "reject wrong direction and any envelope outside this opening")
+    var previous = try decode(Composition.self, """
+      {"time":\(t),"first":false,"motive":"","cues":[],"references":[],"attempt":0,"correction":""}
+      """)
+    try e.includeExchange(&previous, in: &fields)
+    try check(
+      fields.isEmpty && previous.justOpened == nil,
+      "legacy jobs decode without guessing an envelope from the latest mail")
+    w.job = Composition(time: t, first: false, motive: "", cues: [], justOpened: 2)
+    try db.save(w)
+    try model.queue(.memory, Memories(
+      recalled: [Recall(id: source, impression: "新信", reread: true)], scene: "还不想回"))
+    _ = try await e.step()
+    try check(
+      try db.world()?.job == nil && db.letters("id>6").count == 1
+        && db.run("SELECT COUNT(*) FROM history WHERE kind='重读'")[0][0] == "0",
+      "reading does not force a reply or count a redundant reread of the same envelope")
   }
 
   @MainActor static func modelServices(_ root: URL) async throws {

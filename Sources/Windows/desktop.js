@@ -7,6 +7,8 @@ const { setTimeout: wait } = require('node:timers/promises')
 const { Mailbox, day } = require('./mailbox')
 const { Engine } = require('./engine')
 const { settings, Problem } = require('./model')
+const { checkUpdate } = require('./updates')
+const { version } = require('./package.json')
 
 async function openDesktop(root, { offline = false } = {}) {
   mkdirSync(root, { recursive: true })
@@ -68,7 +70,8 @@ async function openDesktop(root, { offline = false } = {}) {
     items.push({ type: 'separator' }, { label: '打开信箱', click: present })
     if (info.canWrite) items.push({ label: '写信', click: () => menuAction('write') })
     if (info.registered) items.push({ label: '全部信件', click: () => menuAction('history') })
-    items.push({ type: 'separator' }, { label: '打开模型配置', click: edit },
+    items.push({ type: 'separator' }, { label: '检查更新…', click: () => menuAction('updates') },
+      { label: '打开模型配置', click: edit },
       { label: '显示信箱文件夹', click: showFolder }, { label: '退出 Tegami', click: () => app.quit() })
     tray.setContextMenu(Menu.buildFromTemplate(items))
   }
@@ -127,8 +130,24 @@ async function openDesktop(root, { offline = false } = {}) {
       work()
     } catch { report('无法读取本机信箱。') }
   }
+  let updateDownload
   ipcMain.handle('post', async (event, message) => {
     if (event.sender !== web || event.senderFrame !== web.mainFrame) return { error: '无效请求' }
+    if (message === 'checkUpdate') {
+      updateDownload = undefined
+      try {
+        const { download, ...value } = await checkUpdate(version)
+        updateDownload = download
+        return { value }
+      } catch { return { error: '暂时无法检查更新' } }
+    }
+    if (message === 'downloadUpdate') {
+      if (!updateDownload) return { error: '请先检查更新' }
+      try {
+        await shell.openExternal(updateDownload)
+        return { value: {} }
+      } catch { return { error: '无法打开下载链接' } }
+    }
     try {
       if (message === 'config') { edit(); return { value: {} } }
       if (message === 'directory') { await showFolder(); return { value: {} } }

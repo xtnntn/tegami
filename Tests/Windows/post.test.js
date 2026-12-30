@@ -155,8 +155,11 @@ test('envelope-only choice, durable read, retry, memory and reviewed reply', asy
     { ...send, sources: [2] }, yes)
   for (let i = 0; i < 4; i++) assert.ok(await engine.step())
   assert.match(requests[2].data.刚拆开的信, /才可见/)
-  assert.match(requests.at(-2).data.所知, /主动重读原文/)
-  assert.equal(requests.at(-1).data['核对来信 2'], '收到之后才可见')
+  assert.doesNotMatch(requests.at(-2).data.所知, /主动重读原文/)
+  assert.match(requests.at(-2).prompt, /刚拆的信就在手边/)
+  for (const request of requests.slice(-2))
+    assert.equal(request.data['刚刚拆开的来信原文（编号 2）'], '收到之后才可见')
+  assert.equal(db.one("SELECT count(*) n FROM history WHERE kind IN ('重读','想起')").n, 0)
   assert.doesNotMatch(JSON.stringify(requests), /尚在路上|私密草稿/)
   assert.equal(db.all("SELECT * FROM history WHERE kind='对方来信'").length, 1)
   assert.equal(db.all('SELECT * FROM mail WHERE received=1').length, 2)
@@ -176,6 +179,111 @@ test('future history and unopened letters cannot be recalled or cited', async t 
   assert.equal(db.world().job.attempt, 1)
   assert.match(timeConflict('傍晚关了店。', 1798345050), /提前/)
   assert.equal(timeConflict('昨天傍晚关了店。今晚打算再去。', 1798345050), undefined)
+})
+
+test('longer names can recover the correction, but guesses and sealed mail cannot', async t => {
+  const { db } = fixture(t)
+  function open(text, when) {
+    const id = db.insert(text, false, when - 200, 100)
+    db.run('UPDATE mail SET opened=? WHERE id=?', when, id)
+    db.record('对方来信', text, when, id)
+    return id
+  }
+  open('词典上的留言。', base - 6000)
+  open('那本词典放回去了。', base - 5000)
+  for (let i = 0; i < 8; i++) open('换个话题。', base - 4000 + i)
+  db.insert('词典的另一件事', false, base - 300, 100)
+  const current = open('那本旧词典，我和你说过吗？', base)
+  const find = (cue, id) => candidates(db, job(base, false, '', [cue], id)).map(r => r[6])
+  assert.deepEqual(find('旧词典', current).slice(8), ['2', '1'])
+  assert.equal(find('新词典', current).length, 8)
+  assert.equal(find('旧词典').length, 8)
+  assert.throws(() => find('旧词典', 1))
+  assert.throws(() => find('旧词典', 11))
+})
+
+test('review uses cited old originals, and cannot feed forgotten text into the revision', async t => {
+  const { db, engine, requests, answers } = fixture(t)
+  db.record('生活', JSON.stringify({ 经过: '一次散步。' }), base - 500)
+  db.insert('我把词典放回去了。扉页画着小鹿。', false, base - 500, 100)
+  db.run('UPDATE mail SET opened=? WHERE id=1', base - 300)
+  db.record('对方来信', db.known(1, base).text, base - 300, 1)
+  db.insert('我后来提过这本书吗？', false, base - 200, 100)
+  db.run('UPDATE mail SET opened=? WHERE id=2', base)
+  db.record('对方来信', db.known(2, base).text, base, 2)
+  db.insert('上封寄出的信', true, base - 150, 300)
+  db.record('私稿', '不能当成寄件。', base - 100)
+  db.save({ ...db.world(), job: job(base, false, '回信', [], 2) })
+  answers.push({ scene: '正在家里', recalled: [{ id: 2, impression: '词典放回去了。', reread: false }] },
+    { ...send, text: '你没提过吧？', sources: [2] },
+    { ok: false, reason: '不该透露小鹿', memoryQuote: '小鹿' },
+    { ...send, text: '说过呀，你说放回去了。', sources: [1] }, yes)
+  for (let i = 0; i < 5; i++) assert.ok(await engine.step())
+  for (const { data } of requests.filter(r => r.role === 'write')) {
+    assert.equal(data['刚刚拆开的来信原文（编号 2）'], '我后来提过这本书吗？')
+    assert.equal(data['自己上一封寄出的信（' + stamp(base - 150) + '）'], '上封寄出的信')
+    assert.ok(data.邮路交错)
+    assert.doesNotMatch(JSON.stringify(data), /小鹿|不能当成寄件/)
+  }
+  assert.equal(requests[2].data['核对来信 1'], undefined)
+  assert.match(requests[3].data.修订要求, /记不清/)
+  assert.equal(requests[4].data['核对来信 1'], db.known(1, base).text)
+  assert.equal(db.one('SELECT text FROM mail WHERE id=4').text, '说过呀，你说放回去了。')
+  assert.equal(db.one("SELECT count(*) n FROM history WHERE kind='重读'").n, 0)
+})
+
+test('only a supported local change persists on a silent evening', async t => {
+  const { db, engine, requests, answers, advance } = fixture(t)
+  const before = '我觉得换工作对小满很轻松。', after = '其实我拿不准小满的心情。'
+  const other = '也聊咖啡。'
+  db.record('生活', JSON.stringify({ 经过: '妹妹说我想得开。' }), base)
+  db.record('私稿', '我猜她很开心。', base)
+  db.record('生活', JSON.stringify({ 经过: '这件事没有想起。' }), base)
+  const recalled = [1, 2].map(id => ({ id, impression: '我说得很轻松。', reread: false }))
+  const setup = (edit = {}) => {
+    db.save({ ...db.world(), relationship: before + other, job: job(base, false) })
+    answers.push({ scene: '熄灯', impulse: '', recalled, revision: { before, after, basis: [1], ...edit } })
+  }
+  for (const edit of [{ basis: [] }, { basis: [2] }, { basis: [1, 3] }, { basis: 'bad' },
+    { basis: [1, 1] }, { after: '想'.repeat(121) }, { before: '没写过的' }, { before: before + other },
+    { after: ' ' }, { after: '新话题。新承诺。' }]) {
+    setup(edit)
+    assert.ok(await engine.step())
+    assert.equal(db.world().relationship, before + other)
+  }
+  setup()
+  const oldRows = db.all('SELECT id, recalls, lastRecall FROM history')
+  db.db.exec("CREATE TRIGGER stopChange BEFORE INSERT ON history WHEN NEW.kind='改观' BEGIN SELECT RAISE(ABORT,'test'); END")
+  await assert.rejects(engine.step(), /test/)
+  assert.deepEqual(db.all('SELECT id, recalls, lastRecall FROM history'), oldRows)
+  assert.equal(db.world().relationship, before + other)
+  db.db.exec('DROP TRIGGER stopChange')
+  setup()
+  assert.ok(await engine.step())
+  assert.equal(db.world().relationship, after + other)
+  assert.equal(db.world().job, null)
+  assert.equal(db.one("SELECT count(*) n FROM history WHERE kind='改观'").n, 1)
+  assert.equal(db.one("SELECT count(*) n FROM history WHERE kind='私稿'").n, 1)
+  assert.equal(db.one('SELECT count(*) n FROM mail').n, 0)
+  for (let i = 1; i <= 5; i++) db.record('生活', JSON.stringify({ 经过: '晾衣服。' }), base + i * 3600)
+  advance(86400)
+  answers.push(life)
+  assert.ok(await engine.step())
+  assert.equal(requests.at(-1).data.关系, after + other)
+  assert.doesNotMatch(requests.at(-1).data.近期亲历, /妹妹/)
+})
+
+test('a revision can inform an immediate reply but is never a source of reader speech', async t => {
+  const { db, engine, answers } = fixture(t)
+  const before = '我羡慕小满的洒脱。', after = '其实我只知道小满写得很轻松。'
+  db.record('生活', JSON.stringify({ 经过: '妹妹说我想得开。' }), base)
+  db.save({ ...db.world(), relationship: before, job: job(base, false, '回信') })
+  answers.push({ scene: '在家', recalled: [{ id: 1, impression: '妹妹的消息', reread: false }],
+    revision: { before, after, basis: [1] } })
+  assert.ok(await engine.step())
+  assert.equal(db.world().relationship, after)
+  assert.ok(db.world().job.context.includes('她自己刚有的看法（不能充当对方原话）：' + after))
+  assert.deepEqual(db.world().job.references, [])
 })
 
 test('budget includes failures and blocks requests across restarts', async t => {

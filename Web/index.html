@@ -197,9 +197,17 @@ body.quiet header{display:none}
 </nav></header>
 <section id="inbox"><article id="welcome" hidden>
 <canvas id="station" width="330" height="222" aria-hidden="true"></canvas>
-<h1 id="headline">登记一处通信地址</h1>
+<h1 id="headline">你希望收到从哪里寄来的信？</h1>
+<div id="origin" hidden>
+ <div class="places" role="group" aria-labelledby="headline">
+  <select aria-label="国家" id="country"></select>
+  <select aria-label="州、省份或地区" id="region"></select>
+  <select aria-label="城市" id="city"></select>
+ </div>
+ <output id="range" for="country region city" aria-live="polite"></output>
+</div>
 <p id="notice"></p>
-<p id="disclosure">笔友是 AI 模拟的虚构人物。未寄草稿仅存本机。<br>寄出的信及相关经历会发给模型服务，可能产生费用。</p>
+<p id="disclosure">笔友是虚构的 AI 人物。未寄草稿仅存本机。<br>寄出的信及相关经历会发给模型服务，可能产生费用。</p>
 <div id="onboard"><button id="configure">打开模型配置</button><button id="enroll" class="ink">登记地址</button></div>
 </article>
 <button id="open" class="do mail"><canvas id="envelope" width="330" height="222" aria-hidden="true"></canvas><span>拆信</span><time id="postdate"></time></button>
@@ -279,8 +287,17 @@ body.quiet header{display:none}
 <dialog id="sealed"><canvas width="330" height="222" id="packet"></canvas><h2>信已封好</h2>
 <p>寄出时才会盖上邮戳。</p><footer><button id="unseal">拆开修改</button><button id="putAway">收起</button><button id="post" class="ink">寄出</button></footer></dialog>
 <dialog id="confirm"><h2>丢弃这封草稿？</h2><p>丢弃后不能恢复。</p><footer><button data-close>继续写</button><button id="remove" class="ink">丢弃</button></footer></dialog>
-<dialog id="settings"><h2>本机信箱</h2><p id="usage"></p><p id="problem"></p><p>信件保存在这台电脑。模型服务可能收到寄出的原文和相关经历。完全退出后暂停处理。</p><button id="folder">显示信箱文件夹</button>
+<dialog id="settings"><div class="settingsTitle"><h2>本机信箱</h2><button id="checkUpdate" aria-haspopup="dialog">检查更新</button></div>
+<p id="usage"></p><p id="problem"></p><p>信件保存在这台电脑。模型服务可能收到寄出的原文和相关经历。完全退出后暂停处理。</p><button id="folder">显示信箱文件夹</button>
 <footer><button data-close>返回</button><button id="editConfig">模型配置</button><button id="retry" class="ink">重新载入</button></footer></dialog>
+<dialog id="updates" aria-labelledby="updateTitle">
+  <div role="status" aria-atomic="true">
+    <h2 id="updateTitle">正在检查更新…</h2>
+    <p id="versions"></p>
+    <p id="updateHint"></p>
+  </div>
+  <footer><button data-close autofocus>关闭</button><button id="retryUpdate" hidden>重新检查</button><button class="ink" id="downloadUpdate" hidden>下载新版</button></footer>
+</dialog>
 <dialog id="models" aria-labelledby="modelsTitle">
   <h2 id="modelsTitle">模型配置</h2>
   <p class="lead">填写兼容 OpenAI 接口的服务信息。</p>

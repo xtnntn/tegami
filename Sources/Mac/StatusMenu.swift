@@ -26,6 +26,7 @@ extension App: NSMenuDelegate {
       }
     }
     menu.addItem(.separator())
+    action("检查更新…", "arrow.triangle.2.circlepath", #selector(checkUpdates))
     if window.isVisible && !NSApp.isHidden {
       action("收起到菜单栏", "arrow.up.to.line", #selector(tuckAway), "m")
     }
@@ -59,7 +60,7 @@ final class StatusHeader: NSView {
     if let s = summary {
       if let stamp = s.incomingStamp {
         title = hasNew ? "\(s.unread) 封来信未拆" : "暂无新信"
-        subtitle = "日本寄出　" + Self.shortStamp(stamp)
+        subtitle = (s.incomingCity ?? "日本") + "寄出　" + Self.shortStamp(stamp)
       } else {
         title = "Tegami"
         subtitle = s.registered ? "还没有收到第一封信" : "尚未登记通信地址"

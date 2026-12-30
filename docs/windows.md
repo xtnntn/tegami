@@ -1,12 +1,12 @@
 # Tegami · Windows x64
 
-[下载 Windows x64 安装包](https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-Windows-x64-Setup.exe) · [SHA-256 校验文件](https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-Windows-x64-Setup.exe.sha256) · [产品主页](https://xtnntn.github.io/tegami/)
+[下载 Windows x64 安装包](https://github.com/xtnntn/tegami/releases/download/v0.4.4/Tegami-0.4.4-Windows-x64-Setup.exe) · [SHA-256 校验文件](https://github.com/xtnntn/tegami/releases/download/v0.4.4/Tegami-0.4.4-Windows-x64-Setup.exe.sha256) · [产品主页](https://xtnntn.github.io/tegami/)
 
 适用于 Windows 10 / 11 x64，无需安装 Node.js 或 Swift。安装包未做 Windows 代码签名。请从本仓库的 Release 下载，可用文末命令核对文件。
 
 ## 第一次使用
 
-1. 运行 `Tegami-0.3.0-Windows-x64-Setup.exe`，根据中文向导安装。程序默认安装在 `%LOCALAPPDATA%\Programs\Tegami`，只供当前用户使用。可选桌面快捷方式。安装后从开始菜单打开 Tegami。
+1. 运行 `Tegami-0.4.4-Windows-x64-Setup.exe`，根据中文向导安装。程序默认安装在 `%LOCALAPPDATA%\Programs\Tegami`，只供当前用户使用。可选桌面快捷方式。安装后从开始菜单打开 Tegami。
 2. 点击「打开模型配置」或按 Ctrl + 逗号。记事本会打开本机的 `.env`。在 `DEEPSEEK_API_KEY=` 后填自己的密钥，按 Ctrl + S 保存原文件。切回信箱，等待「配置已就绪」。
 3. 点击「登记地址」获得六位数虚拟地址。从这时起，应用会调用模型，可能产生费用。即使暂时不写信，笔友的日常也可能产生用量。默认上限为每天 48 次，按日本时间结算。点击「通信地址」可查看用量和错误。
 4. 首信通常需要 2 到 5 个现实小时。让电脑保持唤醒、联网，程序可以留在系统托盘。拆开首信后就能回信、另写新信或浏览「全部信件」。后续投递单程通常为 1 到 3 小时。
@@ -22,6 +22,8 @@
 - Windows 原生文本框在输入多段正文时可能只显示首段缩进。原文保留实际换行，寄件重读会逐段缩进。
 
 ## 备份、升级和卸载
+
+从 0.4.4 起，可从托盘右键菜单或「通信地址 → 本机信箱」点击「检查更新」。点击后才会连接 GitHub，不发送信件或模型密钥。确认有更新且 x64 安装包可用后，点「下载 Windows 版」在浏览器中下载，按下方升级步骤安装。从 0.3.0 升级时，请先使用本页顶部的下载链接。
 
 右键托盘图标，选择「显示信箱文件夹」。信箱位于 `%LOCALAPPDATA%\Tegami\`，正式版和源码启动共用此目录。
 
@@ -53,8 +55,8 @@ npm.cmd run build
 安装包和便携版各有独立的 SHA-256 校验文件。请在安装包与校验文件所在的目录（源码构建时为 `dist`）运行以下命令，核对两行哈希值是否一致，忽略大小写。
 
 ```powershell
-(Get-FileHash .\Tegami-0.3.0-Windows-x64-Setup.exe -Algorithm SHA256).Hash
-Get-Content .\Tegami-0.3.0-Windows-x64-Setup.exe.sha256
+(Get-FileHash .\Tegami-0.4.4-Windows-x64-Setup.exe -Algorithm SHA256).Hash
+Get-Content .\Tegami-0.4.4-Windows-x64-Setup.exe.sha256
 ```
 
 [Windows 桌面代码](../Sources/Windows)使用 Electron 主进程管理窗口、托盘、SQLite 和模型请求。沙盒页面仅通过预加载脚本发送信箱操作。Windows 版单独实现了 Swift 版的通信逻辑，修改通信规则时请同步检查两端。[构建脚本](../scripts/windows/stage.mjs)从 `Sources/Post/World.swift` 读取提示词，打包同一套 Web 界面、字体和授权文件。

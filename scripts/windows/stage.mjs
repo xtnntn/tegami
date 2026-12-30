@@ -6,7 +6,7 @@ const read = file => readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
 const save = (file, data) => writeFileSync(out + '/' + file, JSON.stringify(data, null, 2))
 mkdirSync(out + '/Web', { recursive: true })
 save('package.json', { name: 'Tegami', version: JSON.parse(read('package.json')).version, main: 'main.js' })
-for (const name of ['main', 'preload', 'desktop', 'model', 'mailbox', 'engine', 'composition'])
+for (const name of ['main', 'preload', 'desktop', 'updates', 'model', 'mailbox', 'engine', 'composition'])
   copyFileSync('Sources/Windows/' + name + '.js', out + '/' + name + '.js')
 for (const name of ['index.html', 'ink.js', 'mail.css', 'mail.js', 'paper.js'])
   copyFileSync('Web/' + name, out + '/Web/' + name)
@@ -24,7 +24,7 @@ for (const [, name, prefix, block, line] of source.matchAll(literal)) {
   prompts[name] = (prefix ? prompts[prefix] + '\n' : '') + value
 }
 for (const key of ['setting', 'profile', 'choose', 'life', 'eventReview', 'memory', 'firstMotive',
-  'firstWrite', 'write', 'letterFacts', 'letterReview', 'firstReview']) {
+  'firstWrite', 'write', 'reply', 'letterFacts', 'letterReview', 'firstReview']) {
   if (!prompts[key] || /undefined|\\/.test(prompts[key])) throw Error('Check World.swift instruction: ' + key)
 }
 save('prompts.json', prompts)

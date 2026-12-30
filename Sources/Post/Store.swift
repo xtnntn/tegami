@@ -9,9 +9,11 @@ enum Problem: Error, Equatable {
   case magpieModel(String)
   case http(Int)
   case magpieHTTP(Int)
-  case exhausted
+  case exhausted, location, wrongCity
   var hint: String {
     switch self {
+    case .location: return "所选地点资料暂不可用，请检查地区选择。"
+    case .wrongCity: return "人物经历与登记地点不符，将在原地点重试。"
     case .storage: return "本机存储异常，请检查磁盘空间与文件权限。"
     case .invalid: return "信件状态已改变，请重新打开信箱。"
     case .missingKey: return "请填写这个服务地址对应的 API 密钥。"
@@ -50,6 +52,14 @@ func stamp(_ time: Tick, zone: TimeZone) -> String {
 let town = TimeZone(identifier: "Asia/Tokyo")!
 func local(_ t: Tick) -> String { stamp(t, zone: town) }
 
+// Model prompts include the actual weekday. The saved postmark format stays unchanged.
+func promptTime(_ t: Tick, zone: TimeZone = town) -> String {
+  var calendar = Calendar(identifier: .gregorian)
+  calendar.timeZone = zone
+  let weekday = calendar.component(.weekday, from: Date(timeIntervalSince1970: t))
+  return stamp(t, zone: zone) + "（周" + ["日", "一", "二", "三", "四", "五", "六"][weekday - 1] + "）"
+}
+
 struct Draft: Codable {
   var key: String
   var values: [String]
@@ -62,12 +72,14 @@ struct Draft: Codable {
   var empty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 struct Mail: Codable {
+  static let transit: ClosedRange<Tick> = 21600...43200
   var id: Int
   var received: Bool
   var stamp: String
   var sent: Tick, due: Tick, opened: Tick?
   var text: String
   var reply: Int?
+  var postedFrom: String?, zoneID: String?
   func status(_ now: Tick) -> String {
     Self.status(at: now, sent: sent, due: due)
   }
@@ -94,6 +106,10 @@ final class Store {
         sent REAL NOT NULL, due REAL NOT NULL CHECK(due>=sent), opened REAL CHECK(opened>=due),
         text TEXT NOT NULL, reply INTEGER REFERENCES mail(id))
       """)
+    // Nullable postal metadata preserves legacy rows and the original stamped text.
+    let columns = try run("PRAGMA table_info(mail)").map { $0[1] }
+    if !columns.contains("city") { try run("ALTER TABLE mail ADD COLUMN city TEXT") }
+    if !columns.contains("zone") { try run("ALTER TABLE mail ADD COLUMN zone TEXT") }
     try run("CREATE INDEX IF NOT EXISTS transit ON mail(received,due)")
     // Preserve the six field boundaries for display without altering the original or copying its text.
     try run(
@@ -161,30 +177,39 @@ final class Store {
   }
   private func rollback() throws { try run("ROLLBACK") }
   func world() throws -> World? {
-    try run("SELECT value FROM state WHERE id=1").first.map { try decode(World.self, $0[0]) }
+    guard let row = try run("SELECT value FROM state WHERE id=1").first else { return nil }
+    let w = try decode(World.self, row[0])
+    if let geo = w.geography {
+      guard geo.origin.valid, geo.arrivals.allSatisfy({ $0.city.valid }) else { throw Problem.location }
+    }
+    return w
   }
   func save(_ w: World) throws {
     try run("INSERT OR REPLACE INTO state VALUES (1,?)", [json(w)])
   }
   func letters(_ condition: String = "1", _ params: [Any?] = []) throws -> [Mail] {
     try run(
-      "SELECT id,received,stamp,sent,due,opened,text,reply FROM mail WHERE " + condition, params
+      "SELECT id,received,stamp,sent,due,opened,text,reply,city,zone FROM mail WHERE " + condition, params
     ).map { r in
       guard let id = Int(r[0]), let sent = Double(r[3]), let due = Double(r[4]) else {
         throw Problem.storage
       }
       return Mail(
         id: id, received: r[1] == "1", stamp: r[2], sent: sent, due: due, opened: Double(r[5]),
-        text: r[6], reply: Int(r[7]))
+        text: r[6], reply: Int(r[7]), postedFrom: r[8].isEmpty ? nil : r[8],
+        zoneID: r[9].isEmpty ? nil : r[9])
     }
   }
   func insert(_ text: String, received: Bool, at t: Tick, delay: Tick, reply: Int? = nil) throws {
     let dir = received ? 1 : 0
     let previous = try run("SELECT MAX(due) FROM mail WHERE received=?", [dir])[0][0]
     let due = max(t + delay, Double(previous) ?? t)
+    let city = received ? try world()?.geography?.location(at: t) : nil
+    let zone = received ? (city?.zone ?? town) : .current
     try run(
-      "INSERT INTO mail(received,stamp,sent,due,text,reply) VALUES (?,?,?,?,?,?)",
-      [dir, stamp(t, zone: received ? town : .current), t, due, text, reply])
+      "INSERT INTO mail(received,stamp,sent,due,text,reply,city,zone) VALUES (?,?,?,?,?,?,?,?)",
+      [dir, stamp(t, zone: zone), t, due, text, reply, received ? city?.name ?? "日本" : nil,
+       zone.identifier])
   }
   func hasRead() throws -> Bool {
     try !run("SELECT 1 FROM mail WHERE received=1 AND opened IS NOT NULL LIMIT 1").isEmpty

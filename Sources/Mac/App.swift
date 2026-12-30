@@ -27,9 +27,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   var html: URL!
   var ready = false
   var oldBadge = false
+  private var updateDownload: URL?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     umask(0o077)
+    let preview = [
+      "local.tegami.origin-preview": "Tegami Origin Preview",
+      "local.tegami.cities-preview": "Tegami Cities",
+    ][Bundle.main.bundleIdentifier ?? ""]
+    if let preview { root = root.deletingLastPathComponent().appendingPathComponent(preview) }
     #if DEBUG
       if let path = ProcessInfo.processInfo.environment["TEGAMI_TEST_ROOT"] {
         root = URL(fileURLWithPath: path)
@@ -65,7 +71,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered,
         defer: false)
       window.minSize = NSSize(width: 830, height: 590)
-      window.title = "Tegami"
+      window.title = preview ?? "Tegami"
       window.titlebarAppearsTransparent = true
       window.backgroundColor = NSColor(srgbRed: 0.992, green: 0.988, blue: 0.976, alpha: 1)
       window.isReleasedWhenClosed = false
@@ -113,6 +119,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     app.addItem(
       withTitle: "关于 Tegami", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
       keyEquivalent: "")
+    app.addItem(withTitle: "检查更新…", action: #selector(checkUpdates), keyEquivalent: "").target = self
     app.addItem(withTitle: "打开模型配置…", action: #selector(editSettings), keyEquivalent: ",").target =
       self
     app.addItem(withTitle: "显示信箱文件夹", action: #selector(reveal), keyEquivalent: "").target = self
@@ -159,6 +166,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
   @objc func editSettings() {
     present()
     web.evaluateJavaScript("window.showModelSettings?.();void 0")
+  }
+  @objc func checkUpdates() {
+    present()
+    web.evaluateJavaScript("window.checkUpdates?.();void 0")
   }
   func editConfigFile() {
     let url = root.appendingPathComponent(".env")
@@ -249,6 +260,28 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
       return
     }
     do {
+      if raw == "checkUpdate" {
+        updateDownload = nil
+        Task {
+          do {
+            let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+            let result = try await UpdateCheck.check(current: current)
+            updateDownload = result.download
+            replyHandler(String(decoding: try JSONEncoder().encode(result), as: UTF8.self), nil)
+          } catch {
+            replyHandler(nil, "暂时无法检查更新")
+          }
+        }
+        return
+      }
+      if raw == "downloadUpdate" {
+        guard let updateDownload, NSWorkspace.shared.open(updateDownload) else {
+          replyHandler(nil, "无法打开下载链接")
+          return
+        }
+        replyHandler("{}", nil)
+        return
+      }
       if raw == "config" {
         editConfigFile()
         replyHandler("{}", nil)

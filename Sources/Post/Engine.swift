@@ -18,7 +18,9 @@ import Foundation
     try Task.checkCancellation()
     let settings = self.settings
     if let issue = settings.issue { throw issue }
-    let day = String(local(now()).prefix(10))
+    let world = try db.world()
+    let geo = world?.geography
+    let day = String(stamp(now(), zone: world?.quotaZone ?? town).prefix(10))
     let count = try db.run("SELECT COUNT(*) FROM calls WHERE day=?", [day])[0][0]
     guard (Int(count) ?? 0) < settings.limit else { throw Problem.budget }
     try db.run(
@@ -26,8 +28,11 @@ import Foundation
       [now(), day, role.rawValue, settings.model(for: role), "started"])
     let id = db.lastID
     do {
-      let a = try await api.generate(
-        role, Instructions.setting + "\n" + prompt, json(data), settings: settings)
+      var instruction = (geo?.setting ?? Instructions.setting) + "\n" + prompt
+      if let w = world, let geo {
+        instruction += "\n" + geo.guidance(role, before: w.cursor < w.registration || prompt == Instructions.choose)
+      }
+      let a = try await api.generate(role, instruction, json(data), settings: settings)
       try Task.checkCancellation()
       try db.run(
         "UPDATE calls SET input=?,output=?,result='ok' WHERE id=?", [a.input, a.output, id])
@@ -52,8 +57,12 @@ import Foundation
       w.retry = 0
       if w.person == nil {
         let p: Person = try await call(
-          .profile, Instructions.profile, ["职业": w.occupation, "日期": local(w.cursor)])
-        guard p.place.hasPrefix("日本"), !p.name.isEmpty, !p.voice.isEmpty, !p.background.isEmpty,
+          .profile, w.geography?.profilePrompt ?? Instructions.profile,
+          ["职业": w.occupation, "日期": w.dated(w.cursor)])
+        if let city = w.geography?.origin {
+          guard p.place == city.name, p.grewUp == city.name else { throw Problem.wrongCity }
+        } else if !p.place.hasPrefix("日本") { throw Problem.malformed }
+        guard !p.name.isEmpty, !p.voice.isEmpty, !p.background.isEmpty,
           !p.background.contains("公交车司机")
         else { throw Problem.malformed }
         w.person = p
@@ -82,7 +91,7 @@ import Foundation
       original.issue = problem.hint
       var pause = min(3600, 30 * pow(2, Double(min(original.failures, 8) - 1)))
       if problem == .budget { pause = 900 }
-      if problem == .missingKey { pause = 300 }
+      if problem == .missingKey || problem == .configuration { pause = 300 }
       original.retry = now() + pause
       try db.save(original)
       return false
@@ -106,11 +115,12 @@ import Foundation
     let events = try db.run(
       "SELECT time,content FROM history WHERE kind='生活' AND time<=? ORDER BY id DESC LIMIT 3", [t])
     return [
-      "初始档案": try json(w.person), "初始职业": w.occupation, "上次": local(w.cursor), "截止": local(t),
+      "初始档案": try json(w.person), "初始职业": w.occupation, "上次": w.dated(w.cursor),
+      "截止": w.dated(t),
       "近况": w.state, "关系": w.relationship, "计划": w.plan, "此次安排": w.reason,
-      "计划时间": w.planAt.map(local) ?? "无",
+      "计划时间": w.planAt.map(w.local) ?? "无",
       "近期亲历": events.reversed().map {
-        local(Double($0[0]) ?? 0) + " " + ((try? decode([String: String].self, $0[1]))?["经过"] ?? "")
+        w.local(Double($0[0]) ?? 0) + " " + ((try? decode([String: String].self, $0[1]))?["经过"] ?? "")
       }.joined(separator: "\n"),
     ]
   }
@@ -124,11 +134,11 @@ import Foundation
       data["首信动机"] = Instructions.firstMotive + "把具体缘由填入 motive，不代写信件。"
     }
     var choice = w.pendingChoice
-    if choice == nil && !envelopes.isEmpty && w.fresh == nil && !before && (w.checkAt ?? 0) <= t {
+    if choice == nil && w.geography?.away != true && !envelopes.isEmpty && w.fresh == nil && !before && (w.checkAt ?? 0) <= t {
       let pick: EnvelopeChoice = try await call(
         .life, Instructions.choose,
         [
-          "她": try json(w.person), "当前": local(t), "生活": w.state, "关系": w.relationship,
+          "她": try json(w.person), "当前": w.dated(t), "生活": w.state, "关系": w.relationship,
           "安排": w.plan, "可选编号及邮戳": try json(envelopes),
         ])
       guard pick.open == 0 || envelopes.contains(where: { $0[0] == String(pick.open) }) else {
@@ -159,7 +169,7 @@ import Foundation
       db.run(
         "SELECT id,opened FROM mail WHERE received=0 AND opened<=? ORDER BY opened DESC LIMIT 4",
         [t]
-      ).map { [$0[0], local(Double($0[1]) ?? 0)] })
+      ).map { [$0[0], w.local(Double($0[1]) ?? 0)] })
     data["最近实际寄出邮戳"] =
       try db.run(
         "SELECT stamp FROM mail WHERE received=1 AND sent<=? ORDER BY id DESC LIMIT 1", [t]
@@ -178,8 +188,12 @@ import Foundation
     d.open = w.fresh ?? 0
     if d.open != 0 { d.check = true }
     let validOpen = d.open == 0 || (d.check && !before && d.open == w.fresh)
+    let changesPlace = !(d.arrived ?? "").isEmpty || d.moved == true
+    let arrival = w.geography?.arrival(d, at: t)
     var verdict = Verdict(ok: false, reason: "拆阅编号、时序、近况或重大变化依据不成立")
-    if validOpen && !d.state.isEmpty && (!d.major || (!d.cause.isEmpty && !d.effect.isEmpty)) {
+    if changesPlace && (before || arrival == nil || d.open != 0) {
+      verdict.reason = "到达地点无资料、未实际抵达，或同一刻在家拆信。请保留原地点重新推演。"
+    } else if validOpen && !d.state.isEmpty && (!d.major || (!d.cause.isEmpty && !d.effect.isEmpty)) {
       let risk =
         d.major
         || [
@@ -191,7 +205,14 @@ import Foundation
         || ["已寄", "投递", "寄出", "写好", "封好", "拆开", "读了信"].contains {
           (d.event + d.reaction).contains($0)
         }
-      if risk || sensitive {
+      let checkPlace = w.geography != nil && ["迁居", "搬到", "搬去", "移居", "定居", "抵达"].contains {
+        (d.event + d.state).contains($0)
+      }
+      if changesPlace || checkPlace || risk || sensitive {
+        if let arrival, let destinationZone = arrival.city.zone {
+          data["抵达地点"] = arrival.city.fullName + "，当地时间" + promptTime(t, zone: destinationZone)
+            + "。" + arrival.city.facts.joined()
+        }
         w.pendingTime = t
         w.pendingDay = d
         try db.save(w)
@@ -232,6 +253,10 @@ import Foundation
       w.checkAt = t + 120
     }
     w.cursor = t
+    if let arrival {
+      w.geography?.arrivals.append(arrival)
+      if w.geography?.away == false && !envelopes.isEmpty { w.checkAt = t + 600 }
+    }
     w.state = d.state
     w.relationship = d.relationship
     w.plan = d.plan
@@ -252,7 +277,7 @@ import Foundation
         if !d.motive.isEmpty { w.held = d.motive }
         w.next = min(w.next, now())
       } else {
-        w.job = Composition(time: t, first: false, motive: d.motive, cues: d.cues)
+        w.job = Composition(time: t, first: false, motive: d.motive, cues: d.cues, justOpened: read)
       }
     }
     try db.atomic {
@@ -262,9 +287,9 @@ import Foundation
       try db.save(w)
     }
   }
-  func known(_ id: Int, by t: Tick) throws -> Mail? {
+  func known(_ id: Int, by t: Tick, justOpened: Bool = false) throws -> Mail? {
     try db.letters(
-      "id=? AND received=0 AND opened IS NOT NULL AND opened<=? AND due<=? AND sent<=?",
+      "id=? AND received=0 AND opened \(justOpened ? "=" : "<=") ? AND due<=? AND sent<=?",
       [id, t, t, t]
     ).first
   }

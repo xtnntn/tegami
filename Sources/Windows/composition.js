@@ -16,12 +16,33 @@ function timeConflict(text, t) {
   }
 }
 
+const words = new Intl.Segmenter('zh-CN', { granularity: 'word' })
+function shortCue(cue) {
+  if (!/^\p{Script=Han}{3,12}$/u.test(cue)) return
+  const parts = [...words.segment(cue)]
+  if (parts.length === 2 && [...parts[1].segment].length >= 2) return parts[1].segment
+}
+
+function onDesk(db, j) {
+  if (j.first || j.justOpened == null) return
+  const m = db.known(j.justOpened, j.time)
+  if (!m || m.opened !== j.time) throw invalid()
+  return m
+}
+
 function candidates(db, j) {
   const fields = 'SELECT id,time,kind,substr(content,1,3000) content,recalls,lastRecall,source FROM history WHERE time<=?'
   const rows = db.all(fields + " AND kind IN ('对方来信','自己寄出','私稿') ORDER BY id DESC LIMIT 8", j.time)
   rows.push(...db.all(fields + " AND kind='生活' ORDER BY id DESC LIMIT 5", j.time))
+  const opened = onDesk(db, j), expanded = new Set()
   for (const cue of j.cues.slice(0, 5)) {
     if (cue) rows.push(...db.all(fields + ' AND instr(content,?)>0 ORDER BY id DESC LIMIT 4', j.time, cue.slice(0, 32)))
+    if (expanded.size >= 2 || !opened?.text.includes(cue)) continue
+    const word = shortCue(cue)
+    if (!word || expanded.has(word)) continue
+    expanded.add(word)
+    rows.push(...db.all(fields + " AND kind='对方来信' AND source<>? AND instr(content,?)>0 ORDER BY id DESC LIMIT 2",
+      j.time, opened.id, word))
   }
   const unique = new Map()
   for (const r of rows) {
@@ -32,25 +53,41 @@ function candidates(db, j) {
   return [...unique.values()].slice(0, 22)
 }
 
+function revise(db, w, change, evidence, time) {
+  if (!change?.basis.length || new Set(change.basis).size !== change.basis.length ||
+      !change.basis.every(id => evidence.has(id))) return
+  const old = change.before.trim(), next = change.after.trim()
+  if ([...old].length < 2 || [...next].length < 2 || old === next || [...next].length > 120 ||
+      w.relationship.split(old).length !== 2 ||
+      [old, next].some(s => /[。！？；!?;\r\n\u2028\u2029]/.test(s.slice(0, -1)))) return
+  w.relationship = w.relationship.replace(old, () => next)
+  db.record('改观', '依据经历 ' + JSON.stringify(change.basis) + ' 她现在的看法是' + next, time)
+  return next
+}
+
 async function remember(engine, w, j) {
   const db = engine.db
   const rows = candidates(db, j)
   const memory = await engine.call('memory', {
     ...engine.baseline(w, j.time), 打算: j.motive,
+    ...(j.justOpened == null ? {} : { 这次刚拆开的信: '来信编号 ' + j.justOpened }),
     '候选：编号、时间、出处、内容、回忆次数、上次回忆、关联信号': JSON.stringify(rows)
   })
   if (!memory.scene) throw malformed()
   const fragments = [memory.scene]
-  const used = new Set()
+  const used = new Set(), evidence = new Set()
   db.atomic(() => {
     for (const item of memory.recalled) {
       const row = rows.find(r => r[0] === String(item.id))
-      if (!row || used.has(item.id)) continue
+      if (!row || !item.impression.trim() || used.has(item.id)) continue
       used.add(item.id)
+      if (row[2] === '生活') evidence.add(item.id)
       let fragment = `${row[2]}（${row[1]}）${item.impression}`
       if (row[2] === '对方来信') {
         const m = db.known(Number(row[6]), j.time)
         if (!m) throw invalid()
+        evidence.add(item.id)
+        if (m.id === j.justOpened) continue
         fragment += ` 来信编号 ${m.id}，邮戳 ${m.stamp}`
         j.references.push(m.id)
         if (item.reread) {
@@ -62,6 +99,8 @@ async function remember(engine, w, j) {
       db.run('UPDATE history SET recalls=recalls+1,lastRecall=? WHERE id=?', j.time, item.id)
       db.record('想起', `出处 ${item.id} ${item.impression}`, j.time)
     }
+    const view = revise(db, w, memory.revision, evidence, j.time)
+    if (view) fragments.push('她自己刚有的看法（不能充当对方原话）：' + view)
     w.lastReflection = j.time
     if (memory.impulse) {
       if (!j.motive) j.motive = memory.impulse
@@ -71,6 +110,20 @@ async function remember(engine, w, j) {
     else w.job = null
     db.save(w)
   })
+}
+
+// Read only the envelope selected at this event, including on restart or revision.
+function includeExchange(db, j, data) {
+  const m = onDesk(db, j)
+  if (!m) return
+  if (!j.references.includes(m.id)) j.references.push(m.id)
+  data[`刚刚拆开的来信原文（编号 ${m.id}）`] = m.text
+  data.这封来信的时间 = `对方邮戳 ${m.stamp}，换算到日本是 ${stamp(m.sent)}。你在当地时间 ${stamp(j.time)} 拆开。`
+  if (j.draft) return
+  const prev = db.one('SELECT stamp,sent,text FROM mail WHERE received=1 AND sent<=? ORDER BY sent DESC,id DESC LIMIT 1', j.time)
+  if (!prev) return
+  data[`自己上一封寄出的信（${prev.stamp}）`] = prev.text
+  if (prev.sent >= m.sent) data.邮路交错 = '对方寄出这封信时还没见到你的上一封。'
 }
 
 const lastDraft = '上次未寄的稿件（不是事实来源）：'
@@ -84,7 +137,8 @@ async function write(engine, w, j, data) {
     data.修订要求 = j.correction
     if (j.first && j.attempt === 2) data.简化 = '仅保留一件确定的小事，简短、朴素，避免争议的因果和引语。'
   }
-  const draft = await engine.call('write', data, (j.first ? prompts.firstWrite + '\n' : '') + prompts.write)
+  const draft = await engine.call('write', data, (j.first ? prompts.firstWrite + '\n' : '') + prompts.write +
+    (!j.first && j.justOpened != null ? '\n' + prompts.reply : ''))
   if (!['send', 'hold', 'drop'].includes(draft.action) || (j.first && draft.action !== 'send')) throw malformed()
   db.atomic(() => {
     if (draft.action === 'send') j.draft = draft
@@ -105,6 +159,7 @@ async function review(engine, j, data, t) {
   if (!text.trim() || t < j.time) return unknown
   for (const id of sources) {
     if (j.first || !j.references.includes(id)) return unknown
+    if (id === j.justOpened) continue
     const m = db.known(id, j.time)
     if (!m) return unknown
     data['核对来信 ' + id] = m.text
@@ -117,13 +172,18 @@ async function review(engine, j, data, t) {
     'SELECT id,stamp,opened FROM mail WHERE received=0 AND opened<=? ORDER BY opened DESC LIMIT 8', j.time)
     .map(m => [String(m.id), m.stamp, stamp(m.opened)]))
   data.核对近期真实寄出 = JSON.stringify(db.all(
-    'SELECT stamp,text FROM mail WHERE received=1 AND sent<=? ORDER BY id DESC LIMIT 3', j.time)
+    'SELECT stamp,text FROM mail WHERE received=1 AND sent<=? ORDER BY sent DESC,id DESC LIMIT 3', j.time)
     .map(m => [m.stamp, m.text]))
   if (!j.first) data['候选出处仅供核查，不代表记得'] = JSON.stringify(candidates(db, j))
   const result = await engine.call('letterReview', data, j.first ? prompts.firstReview : prompts.letterReview)
   const quote = result.motiveQuote?.trim()
   if (j.first && result.ok && (!quote || !text.includes(quote)))
     return reject('正文里没找到可核实的缘由。请顺着这件事说说，怎么想起写给一个不认识的人。')
+  if (!j.first && (result.reason === '记忆' || result.memoryQuote)) {
+    const line = result.memoryQuote
+    const focus = line && text.includes(line) ? '检查「' + line + '」。' : ''
+    return reject(focus + '记不清只谈自己，别断定对方没提过。转述对方旧事要在所知中找到对应来信并列入 sources，找不到就删去相关断言及连带后文。')
+  }
   return result
 }
 
@@ -146,6 +206,7 @@ async function compose(engine, w) {
     通信: j.first ? '首信：号码随手填在信封上，正文不用抄号码。不知是否有人收到，完全不认识对方。从所给七天经历取材，注意当前日期。'
       : '相识后，依据当时所知，自己决定写多少。'
   }
+  includeExchange(db, j, data)
   if (!j.draft) return write(engine, w, j, data)
   const result = await review(engine, j, data, t)
   if (!result.ok) {

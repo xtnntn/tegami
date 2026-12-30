@@ -6,6 +6,20 @@ button.ink{background:#203339;color:#fdfcf9;letter-spacing:.12em;padding:.42em 1
 #welcome h1{font-size:30px;font-weight:400;margin:12px 0}
 #welcome p{margin:8px auto;color:#425650;white-space:pre-line}
 #welcome #disclosure{font-size:16px;line-height:1.8;max-width:405px;color:#626c69;margin:18px auto}
+#origin{margin:18px auto 12px}
+.places{display:flex;justify-content:center;align-items:baseline;gap:18px}
+.places select{appearance:none;border:0;border-radius:0;border-bottom:1px solid #8b9d92;cursor:pointer;line-height:1.5;font:inherit;color:var(--shade);padding:5px 21px 5px 3px;max-width:48%}
+.places select{background:linear-gradient(45deg,transparent 48%,currentColor 50% 62%,transparent 64%) right 9px center/6px 6px no-repeat,linear-gradient(-45deg,transparent 48%,currentColor 50% 62%,transparent 64%) right 4px center/6px 6px no-repeat}
+.places select:focus-visible{outline:1px dotted var(--shade);outline-offset:4px}
+.places select:disabled{color:#777f7b;border-bottom-color:var(--faint);cursor:default;opacity:.7}
+#range{display:block;margin:12px 0 0;color:#9b4935;font-size:16px}
+#origin:not([hidden])~#notice{font-size:17px}
+@media(max-height:660px){
+ #origin{margin:10px auto 6px}
+ #welcome #disclosure,#onboard{margin-top:10px}
+ #welcome h1{margin:6px 0;font-size:27px}
+ .places{font-size:17px}
+}
 #onboard{display:flex;gap:32px;justify-content:center;margin-top:26px}
 #configure,#folder{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:6px}
 #account,#outgoing,#issue{position:absolute;left:50%;translate:-50% 0;color:#526860;font-size:16px;letter-spacing:.06em}
@@ -75,6 +89,10 @@ dialog footer button:first-child{margin-right:auto}
 #providerHint{font-size:15px;line-height:1.6;min-height:3.2em;margin:14px 0 0}
 #providerHint.problem{color:#914f40}
 #usage{overflow-wrap:anywhere}
+.settingsTitle{display:flex;justify-content:space-between;align-items:center}
+#checkUpdate,#retryUpdate{color:#425650;font-size:17px;text-decoration:underline;text-underline-offset:6px}
+#versions{font:15px/1.6 system-ui;color:#526860}
+#updates p:empty{display:none}
 #models footer{margin-top:16px;gap:22px}
 #editFile{color:#526860;font-size:16px}
 #models button.ink{min-width:5em;padding-inline:.85em}

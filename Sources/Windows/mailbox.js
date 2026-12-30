@@ -124,7 +124,8 @@ class Mailbox {
         CASE WHEN received=1 AND opened IS NULL THEN '' ELSE text END text
       FROM mail m LEFT JOIN mail_layout USING(id) WHERE received=0 OR due<=?
       ORDER BY CASE WHEN received=1 THEN due ELSE sent END DESC,m.id DESC`, t).map(m => ({
-      id: m.id, received: !!m.received, stamp: m.stamp, unread: !!m.received && m.opened == null,
+      id: m.id, received: !!m.received, stamp: m.stamp, postedFrom: m.received ? '日本' : undefined,
+      unread: !!m.received && m.opened == null,
       status: m.received ? '' : status(m, t), text: m.text, lines: m.lines ? JSON.parse(m.lines) : undefined
     }))
     const drafts = this.all('SELECT value FROM drafts ORDER BY updated DESC').map(r => JSON.parse(r.value))

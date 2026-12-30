@@ -2,6 +2,7 @@ import Foundation
 
 struct Command: Decodable {
   var op: String
+  var scope: [String]?
   var id: Int?
   var key: String?
   var draft: Draft?
@@ -9,17 +10,19 @@ struct Command: Decodable {
 struct Visible: Encodable {
   var id: Int, received: Bool, stamp: String, unread: Bool, status: String, text: String
   var lines: [Int]?
+  var postedFrom: String?, zoneID: String?
 }
 struct Page: Encodable {
   var address: String?, configured: Bool, issue: String, letters: [Visible], drafts: [Draft]
   var used: Int, limit: Int, tokens: Int, missing: Int
   var models: ModelOptions
+  var locations: [LocationPath]?
 }
 
 // Only postal metadata. Opening the status menu never loads letters, drafts or the pen pal's life.
 public struct MailboxOverview {
   public let registered: Bool, canWrite: Bool
-  public let unread: Int, incomingStamp: String?
+  public let unread: Int, incomingStamp: String?, incomingCity: String?
   public let sentStamp: String?, sentStatus: String?
   public let newDrafts: Int, replyDrafts: Int
 }
@@ -102,11 +105,14 @@ public struct MailboxOverview {
     let t = now()
     let incoming = try db.run(
       """
-      SELECT COUNT(*)-COUNT(opened), COUNT(opened),
-        (SELECT stamp FROM mail WHERE received=1 AND due<=?
-         ORDER BY opened IS NULL DESC,due DESC,id DESC LIMIT 1)
+      SELECT COUNT(*)-COUNT(opened), COUNT(opened)
       FROM mail WHERE received=1 AND due<=?
-      """, [t, t])[0]
+      """, [t])[0]
+    let latest = try db.run(
+      """
+      SELECT stamp,COALESCE(city,'日本') FROM mail WHERE received=1 AND due<=?
+      ORDER BY opened IS NULL DESC,due DESC,id DESC LIMIT 1
+      """, [t]).first
     let counts = try db.run(
       """
       SELECT EXISTS(SELECT 1 FROM state),
@@ -123,7 +129,7 @@ public struct MailboxOverview {
     }
     return MailboxOverview(
       registered: counts[0] == "1", canWrite: incoming[1] != "0",
-      unread: Int(incoming[0]) ?? 0, incomingStamp: incoming[2].isEmpty ? nil : incoming[2],
+      unread: Int(incoming[0]) ?? 0, incomingStamp: latest?.first, incomingCity: latest?.last,
       sentStamp: sent?.first, sentStatus: status,
       newDrafts: Int(counts[1]) ?? 0, replyDrafts: Int(counts[2]) ?? 0)
   }
@@ -141,11 +147,12 @@ public struct MailboxOverview {
       return Visible(
         id: m.id, received: m.received, stamp: m.stamp, unread: unopened,
         status: m.received ? "" : m.status(t), text: unopened ? "" : m.text,
-        lines: m.received ? nil : layout[m.id])
+        lines: m.received ? nil : layout[m.id], postedFrom: m.received ? m.postedFrom ?? "日本" : nil,
+        zoneID: m.zoneID)
     }
     let totals = try db.run(
       "SELECT COUNT(*),SUM(input+output),COUNT(*)-COUNT(input+output) FROM calls WHERE day=?",
-      [String(local(t).prefix(10))])[0]
+      [String(stamp(t, zone: w?.quotaZone ?? town).prefix(10))])[0]
     var issue = ""
     if let w = w {
       if w.firstSent {
@@ -159,7 +166,8 @@ public struct MailboxOverview {
       configured: engine.settings.issue == nil, issue: issue,
       letters: letters, drafts: try db.drafts(), used: Int(totals[0]) ?? 0,
       limit: engine.settings.limit, tokens: Int(totals[1]) ?? 0, missing: Int(totals[2]) ?? 0,
-      models: models)
+      models: models,
+      locations: w == nil ? City.candidates([]).map(\.path) : nil)
   }
   // Do not deserialize years of letters every time the wall clock ticks.
   private var nextChange: Tick = 0
@@ -180,9 +188,8 @@ public struct MailboxOverview {
       ) WHERE t>?
       """, [t, t, t])
     var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = town
-    let tomorrow =
-      calendar.startOfDay(for: Date(timeIntervalSince1970: t)).timeIntervalSince1970 + 86400
+    calendar.timeZone = try db.world()?.quotaZone ?? town
+    let tomorrow = calendar.dateInterval(of: .day, for: Date(timeIntervalSince1970: t))!.end.timeIntervalSince1970
     let state = try page()
     let encoded = try json(state)
     nextChange = min(tomorrow, Double(deadlines[0][0]) ?? tomorrow)
@@ -196,14 +203,17 @@ public struct MailboxOverview {
     switch c.op {
     case "start":
       if let issue = engine.settings.issue { throw issue }
-      guard try db.world() == nil else { throw Problem.invalid }
-      try db.save(.create(at: t))
+      try db.atomic {
+        guard try db.world() == nil else { throw Problem.invalid }
+        let geo = try Geography(scope: c.scope ?? [])
+        try db.save(.create(at: t, geography: geo))
+      }
     case "save":
       guard let draft = c.draft else { throw Problem.invalid }
       try db.save(draft, at: t)
       return "{}"
     case "discard": try db.discard(c.key ?? "")
-    case "post": try db.post(c.key ?? "", at: t, delay: Double.random(in: 3600...10800))
+    case "post": try db.post(c.key ?? "", at: t, delay: Double.random(in: Mail.transit))
     case "read":
       guard let id = c.id else { throw Problem.invalid }
       try db.run(

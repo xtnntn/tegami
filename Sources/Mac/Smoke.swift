@@ -68,7 +68,7 @@
             contentsOf: root.appendingPathComponent("scenario.js"), encoding: .utf8)
           try await Task.sleep(nanoseconds: 800_000_000)
           let scenario = ProcessInfo.processInfo.environment["TEGAMI_SCENARIO"]
-          if scenario == "connection" {
+          if scenario == "origin" || scenario == "connection" {
             window.setContentSize(NSSize(width: 830, height: 562))
           }
           if scenario == "models" {
@@ -131,6 +131,7 @@
           guard let header = menu.items.first?.view as? StatusHeader,
             (menu.item(withTitle: "写信") != nil) == summary.canWrite,
             (menu.item(withTitle: "全部信件") != nil) == summary.registered,
+            menu.item(withTitle: "检查更新…")?.action == #selector(checkUpdates),
             menu.item(withTitle: "收起到菜单栏") != nil, menu.item(withTitle: "退出 Tegami") != nil
           else { throw CocoaError(.fileReadUnknown) }
           print("menu", header.accessibilityLabel() ?? "")

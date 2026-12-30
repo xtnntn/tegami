@@ -46,6 +46,7 @@ app.whenReady().then(async () => {
   }
   await scenario('setup')
   await scenario('registered')
+  await scenario('updates')
   box.db.exec(`INSERT INTO mail(received,stamp,sent,due,opened,text) VALUES
     (1,'2026-11-12 11:11',1600000000,1600003600,1600003700,'秋天的第一封信。'),
     (0,'2026-11-18 18:12',1600100000,1600104000,NULL,'上一封寄件。'),

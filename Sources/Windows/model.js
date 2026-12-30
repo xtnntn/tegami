@@ -87,7 +87,7 @@ const schemas = {
   life: { event: string, reaction: string, state: string, relationship: string, plan: string,
     planHours: Number.isFinite, nextHours: Number.isFinite, reason: string, major: bool,
     cause: string, effect: string, check: bool, open: int, motive: string, cues: strings },
-  review: { ok: bool, reason: string, motiveQuote: optional },
+  review: { ok: bool, reason: string, motiveQuote: optional, memoryQuote: optional },
   memory: { scene: string, impulse: optional, recalled: Array.isArray },
   recall: { id: int, impression: string, reread: bool },
   write: { action: string, text: string, sources: Array.isArray }
@@ -98,7 +98,14 @@ function decode(type, value) {
     if (!valid(value?.[k])) throw malformed()
     data[k] = value[k]
   }
-  if (type === 'memory') data.recalled = data.recalled.map(item => decode('recall', item))
+  if (type === 'memory') {
+    data.recalled = data.recalled.map(item => decode('recall', item))
+    const change = value.revision
+    if (string(change?.before) && string(change.after) && Array.isArray(change.basis) &&
+        change.basis.every(int)) {
+      data.revision = { before: change.before, after: change.after, basis: change.basis }
+    }
+  }
   if (type === 'write') data.sources = data.sources.map(id => {
     if (string(id) && /^\d+$/.test(id)) id = Number(id)
     if (!int(id)) throw malformed()

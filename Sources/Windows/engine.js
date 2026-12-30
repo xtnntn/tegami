@@ -4,8 +4,8 @@ const { Problem, missingKey, malformed, invalid, generate, decode } = require('.
 const { compose } = require('./composition')
 const prompts = require('./prompts.json')
 
-function job(time, first, motive = '', cues = []) {
-  return { time, first, motive, cues, references: [], attempt: 0, correction: '' }
+function job(time, first, motive = '', cues = [], justOpened) {
+  return { time, first, motive, cues, justOpened, references: [], attempt: 0, correction: '' }
 }
 
 class Engine {
@@ -193,7 +193,7 @@ class Engine {
       if (db.now() - t > 1800) {
         if (d.motive) w.held = d.motive
         w.next = Math.min(w.next, db.now())
-      } else w.job = job(t, false, d.motive, d.cues)
+      } else w.job = job(t, false, d.motive, d.cues, read)
     }
     db.atomic(() => {
       db.record('生活', JSON.stringify({ 经过: d.event, 反应: d.reaction, 后果: d.effect, 计划: d.plan }), t, read)
