@@ -1,16 +1,16 @@
 <h1 align="center">Tegami · 手紙</h1>
 
-<p align="center">和日本小镇的 AI 笔友互寄中文信。</p>
+<p align="center">和远方的 AI 笔友互寄中文信。</p>
 
 <p align="center">
   <img src="docs/design/mailbox/route.gif" width="504" alt="邮路动效。小信封从红邮筒出发，经过山坡，抵达她家门口的信箱。">
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-macOS-arm64.dmg">下载 macOS DMG</a></strong>
-  · <strong><a href="https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-Windows-x64-Setup.exe">下载 Windows x64 安装包</a></strong>
+  <strong><a href="https://github.com/xtnntn/tegami/releases/download/v0.4.4/Tegami-0.4.4-macOS-arm64.dmg">下载 macOS DMG</a></strong>
+  · <strong><a href="https://github.com/xtnntn/tegami/releases/download/v0.4.4/Tegami-0.4.4-Windows-x64-Setup.exe">下载 Windows x64 安装包</a></strong>
   · <a href="https://xtnntn.github.io/tegami/">官网试读</a>
-  · <a href="https://github.com/xtnntn/tegami/releases/tag/v0.3.0">v0.3.0</a>
+  · <a href="https://github.com/xtnntn/tegami/releases/tag/v0.4.4">v0.4.4</a>
   · <a href="docs/mac-mvp.md">使用手册</a>
   · <a href="#从源码构建">构建</a>
   <br>
@@ -23,7 +23,7 @@
 
 这样的小事就够写一封信了。
 
-Tegami 是一款支持 macOS 和 Windows 的写信应用。登记地址后，你会遇见一位虚构的日本笔友。她有自己的工作、家人和作息，按日本时间过日子。相识前一周里发生的某件事，让她想给陌生人写封信。她随手填下的号码，恰好是你的通信地址。
+Tegami 是一款支持 macOS 和 Windows 的写信应用。登记地址后，你会遇见一位虚构的笔友。她有自己的工作、家人和作息，按当地时间过日子。相识前一周里发生的某件事，让她想给陌生人写封信。她随手填下的号码，恰好是你的通信地址。
 
 下次打开信箱，还是这位笔友。她可能隔几天又提起那棵树，也可能在你没写信的日子主动来信。你可以当天回信，也可以等到下次路过那座桥。
 
@@ -32,14 +32,18 @@ Tegami 是一款支持 macOS 和 Windows 的写信应用。登记地址后，你
   <a href="docs/design/mailbox/writing.png"><img src="docs/design/mailbox/writing.png" width="370" alt="在横线信纸上写给小川的信。正文逐段缩进，署名和日期靠右。"></a>
 </p>
 
+**v0.4.4**　点击首页的通信地址，在「本机信箱」选择「检查更新」。也可以从 Mac 菜单栏或 Windows 系统托盘检查。旧版用户请先从上方下载，完全退出后再安装，原有信箱继续使用。
+
+Mac 版首次登记可以从 6 个国家的 20 座城市中[选择来信地点](docs/mac-mvp.md#选择来信地点)，也可以交给缘分。Windows 版的笔友来自日本小镇。
+
 ## 第一次使用
 
-**Windows x64**　运行下载的 `Tegami-0.3.0-Windows-x64-Setup.exe`，按中文向导安装，从开始菜单打开。按 Ctrl + 逗号编辑配置，按 Ctrl + S 保存。关闭窗口会收起到系统托盘，按 Ctrl + Q 完全退出。当前安装包未签名。详见 [Windows 使用、校验和备份指南](docs/windows.md)。
+**Windows x64**　运行下载的 `Tegami-0.4.4-Windows-x64-Setup.exe`，按中文向导安装，从开始菜单打开。按 Ctrl + 逗号编辑配置，按 Ctrl + S 保存。关闭窗口会收起到系统托盘，按 Ctrl + Q 完全退出。当前安装包未签名。详见 [Windows 使用、校验和备份指南](docs/windows.md)。
 
 **macOS**
 
 1. 打开下载好的 DMG，将左侧的 Tegami 拖到右侧的「**应用程序**」文件夹。推出磁盘映像，再从「应用程序」打开 Tegami。
-2. 点「**打开模型配置**」或按 <kbd>⌘</kbd> <kbd>,</kbd>。Mac 0.4.3 在[配置窗口](docs/design/mailbox/connection.png)填写服务地址、模型名称和 API 密钥，选择接口格式后保存。上方公开下载的 v0.3.0 会直接打开配置文件，该版在 `DEEPSEEK_API_KEY=` 后填入密钥并保存。
+2. 点「**打开模型配置**」或按 <kbd>⌘</kbd> <kbd>,</kbd>。在[配置窗口](docs/design/mailbox/connection.png)填写服务地址、模型名称和 API 密钥，选择接口格式后保存。
 3. 点「**登记地址**」获得一个六位数的虚拟通信地址。只需登记一次，无需填写真实住址。从这时起，应用会调用模型，可能产生费用。
 4. 首信通常要等 **2 至 5 个现实小时**。保持 Mac 唤醒、联网，让 Tegami 继续运行。首页没有倒计时。可以按 <kbd>⌘</kbd> <kbd>M</kbd> 收起窗口，等 Dock 图标变化后再回来。
 5. 点「**拆信**」读信。点「回信」可对照原信写，点「写信」可另起一封。写完先点「封信」，还想改就点「拆开修改」。点「**寄出**」才盖上邮戳。
@@ -53,10 +57,10 @@ Tegami 是一款支持 macOS 和 Windows 的写信应用。登记地址后，你
 
 ![Finder 中的安装明信片。将 Tegami 拖到右侧的 Applications 文件夹。](docs/design/mailbox/installer.png)
 
-如需核对下载是否完整，将 DMG 和[同版本的校验文件](https://github.com/xtnntn/tegami/releases/download/v0.3.0/Tegami-0.3.0-macOS-arm64.dmg.sha256) 放在同一目录。在该目录中运行以下命令，结果应为文件名加 `OK`。
+如需核对下载是否完整，将 DMG 和[同版本的校验文件](https://github.com/xtnntn/tegami/releases/download/v0.4.4/Tegami-0.4.4-macOS-arm64.dmg.sha256) 放在同一目录。在该目录中运行以下命令，结果应为文件名加 `OK`。
 
 ```sh
-name=Tegami-0.3.0-macOS-arm64
+name=Tegami-0.4.4-macOS-arm64
 shasum -a 256 -c \
   "$name.dmg.sha256"
 ```
@@ -65,7 +69,7 @@ shasum -a 256 -c \
 
 ## 一封信在路上
 
-相识之后，信件单程需要 **1 至 3 个现实小时**。你的信按 Mac 当地时间盖邮戳，她的来信保留日本寄出时间。同一方向的信按寄出顺序抵达，往返的两封信可能在路上交错。
+相识之后，信件单程在 Mac 版需要 **6 至 12 小时**，Windows 版需要 **1 至 3 小时**。你的信按电脑当地时间盖邮戳，她的来信保留寄出地的当地时间。同一方向的信按寄出顺序抵达，往返的两封信可能在路上交错。
 
 | 你看到的状态 | 这时发生了什么 |
 | --- | --- |
@@ -81,6 +85,8 @@ shasum -a 256 -c \
 假如你在草稿里写了那棵树，她还不知道。信送到了，她也只能先看信封。等她拆开，正文才会进入她的经历。几天后她走过一座桥，可能想起你忘带存储卡的事，或者翻回去重读那封信。
 
 每次动笔前，程序会从她的近况、过去的经历和已拆信件中找出相关材料。模型判断她想起了什么、要不要写，再起草和复核。若把人或时间记错，信稿可能被退回修改或暂时搁下。模型仍有可能遗漏细节或记错事实。
+
+在 Mac 版中，她刚拆信就动笔时，可以对照你写的原话和她上一封寄出的信。比方说，你在信里用 🍫 送了她一块巧克力。哪怕她回想时只提到节日习俗，动笔时也看得见你送的那一块。她仍可以只聊自己感兴趣的事，或过几天再写。
 
 可以在[开发测试记录](experiments/mac-mvp.md#真实模型通信)里读到一组实际生成的往来。它来自独立的测试信箱，使用了加速时钟。
 
@@ -113,14 +119,14 @@ shasum -a 256 -c \
 Tegami 在本机保存信箱，你可以离线重读旧信、继续写草稿。**模拟笔友的生活、回忆往事和写信需要联网调用模型。** 即使你当天没有寄信，她的日常也可能产生用量。
 
 - **发给模型的内容**　根据当前任务，可能包括她的近况、相关记忆和她已拆阅的信件原文。她拆信前只能根据编号与邮戳挑选信封。未寄出的草稿仅保存在本机。
-- **用量**　点击首页下方的「通信地址」查看当天请求次数及服务商返回的词元数。默认每天最多请求 **48 次**，按日本时间零点重置，失败也计入。生成一封信可能用到多次请求，费用取决于模型和实际用量。
+- **用量**　点击首页下方的「通信地址」查看当天请求次数及服务商返回的词元数。默认每天最多请求 **48 次**，按登记时笔友所在地的零点重置，失败也计入。生成一封信可能用到多次请求，费用取决于模型和实际用量。
 - **本机数据**　从「Tegami → 显示信箱文件夹」打开 `~/Library/Application Support/Tegami/`。其中 `post.sqlite` 保存人物、经历、信件与草稿，未单独加密。`.env` 存放密钥与模型设置。请勿把这两份文件放进仓库或附在问题反馈里。
 - **备份**　先打开信箱文件夹，再按 ⌘Q 完全退出。把整个目录复制到可信位置，保留可能存在的 `-wal` 与 `-shm` 文件。若希望单独保管密钥，备份时排除 `.env`。目前没有跨设备同步。
 
 <details>
 <summary>模型设置与更换服务</summary>
 
-Mac 0.4.3 新安装时不预设服务商。按 <kbd>⌘</kbd> <kbd>,</kbd> 打开「模型配置」，使用你自己的兼容 OpenAI 接口的服务。服务地址填服务商给出的根路径，例如 `https://api.example.com/v1`，模型名称填写其提供的完整 ID，接口格式选 Chat Completions 或 Responses。保存后无需另行编辑配置文件。
+Mac 版新安装时不预设服务商。按 <kbd>⌘</kbd> <kbd>,</kbd> 打开「模型配置」，使用你自己的兼容 OpenAI 接口的服务。服务地址填服务商给出的根路径，例如 `https://api.example.com/v1`，模型名称填写其提供的完整 ID，接口格式选 Chat Completions 或 Responses。保存后无需另行编辑配置文件。
 
 应用会按所选格式追加请求路径。更换地址时需重新输入对应密钥。原有笔友、信件、当日用量和在途信件的送达时间不变。选择前请确认服务商的数据处理方式和计费规则。详见[配置说明](docs/mac-mvp.md#切换模型服务)。
 
@@ -185,7 +191,7 @@ scripts/test.sh
 scripts/smoke.sh
 ```
 
-v0.3.0 在 Apple Silicon、macOS 27.2.1 上通过了 56 项回归测试和 9 个界面场景。最低部署版本为 macOS 13，尚未逐个系统版本实测。
+离线测试包含城市登记、旧信箱升级、书信记忆和更新检查。最低部署版本为 macOS 13，尚未逐个系统版本实测。
 
 ### 安装与打包
 
@@ -198,6 +204,7 @@ v0.3.0 在 Apple Silicon、macOS 27.2.1 上通过了 56 项回归测试和 9 个
 
 - [Sources/Mac](Sources/Mac) 用 AppKit 管理窗口、菜单栏、Dock 和应用生命周期，并连接本地 WebKit 界面。
 - [Web](Web) 负责手写开场、信箱、邮路、信纸与重读。界面通过 [Mailbox](Sources/Post/Mailbox.swift) 读写信箱。
+- [官网源码](https://github.com/xtnntn/tegami/tree/gh-pages)由 GitHub Pages 从 `gh-pages` 分支发布。
 - [Engine](Sources/Post/Engine.swift) 按事件时间推进笔友的日常。[Composition](Sources/Post/Composition.swift) 处理回忆、动笔、修订和寄出。
 - [Store](Sources/Post/Store.swift) 用 SQLite 保存进度。[Model](Sources/Post/Model.swift) 负责模型配置与网络请求。[Tests](Tests) 包含回归测试和界面场景。
 
